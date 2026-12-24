@@ -105,7 +105,7 @@ If a step fails, the new file is deleted, the original stays, and the file is re
 - **Hardlinks:** the other names of a replaced file keep pointing to the old, uncompressed version. No space is saved then.
 - **Symlinks** inside the source are neither followed nor copied. The source folder itself may be a symlink.
 - **After a crash or power failure** files ending in `.exr-compressor.tmp` can stay behind. They are recognised and not copied. You can delete them when no run is active.
-- **Not tested:** Windows and Linux builds of this version, network drives and real deep files. The window was tried on macOS only.
+- **Not tested:** network drives and real deep files. The automatic tests run on Windows, Linux and macOS, on Windows without the cases for symlinks and unreadable files. The window was tried on macOS only.
 
 ## Measurements
 
