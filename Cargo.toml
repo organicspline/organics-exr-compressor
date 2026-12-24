@@ -1,0 +1,39 @@
+[package]
+name = "organics-exr-compressor"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+description = "Rewrites OpenEXR sequences with lossless compression and checks every file before it replaces anything"
+license = "Apache-2.0"
+authors = ["organicspline"]
+readme = "README.md"
+keywords = ["exr", "openexr", "compression", "vfx"]
+categories = ["command-line-utilities", "multimedia::images"]
+# Not on crates.io. Remove this line before publishing there.
+publish = false
+
+[dependencies]
+bytemuck = "1.25.2"
+clap = { version = "4", features = ["derive"] }
+eframe = "0.36.1"
+exr = "1.74"
+half = { version = "2.7.1", features = ["bytemuck"] }
+rayon = "1"
+rfd = "0.17.2"
+same-file = "1"
+walkdir = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_System_Console"] }
+
+# Plain fsync for network drives that reject F_FULLFSYNC.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

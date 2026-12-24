@@ -1,0 +1,7 @@
+target/
+.DS_Store
+Thumbs.db
+desktop.ini
+__pycache__/
+*.log
+*.exr
