@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" width="96" alt="">
+
 # Organics EXR Compressor
 
 Rewrites OpenEXR sequences with lossless compression and checks every file bit by bit before it replaces anything.
