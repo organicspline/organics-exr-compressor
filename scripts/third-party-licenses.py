@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes THIRD-PARTY-LICENSES.md from cargo metadata and the local cargo registry.
+"""Writes THIRD_PARTY_NOTICES.md from cargo metadata and the local cargo registry.
 
     python3 scripts/third-party-licenses.py
 
@@ -115,7 +115,7 @@ def main():
         if len(users) > 1:
             out += ["Also used by: " + ", ".join(users[1:]), ""]
         out += [fence + "text", text, fence]
-    target = ROOT / "THIRD-PARTY-LICENSES.md"
+    target = ROOT / "THIRD_PARTY_NOTICES.md"
     target.write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
     print(f"{len(packages)} packages, {len(texts)} different texts, {len(without)} without a text")
 

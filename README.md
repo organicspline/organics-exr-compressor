@@ -2,6 +2,8 @@
 
 # Organics EXR Compressor
 
+English | [Deutsch](README.de.md) | [Español](README.es.md)
+
 Rewrites OpenEXR sequences with lossless compression and checks every file bit by bit before it replaces anything.
 
 ![The window with a list of sequences, the options and the log](docs/screenshot.png)
@@ -49,7 +51,7 @@ To remove it, delete the file. It stores no settings.
 Start the program without arguments.
 
 1. Choose the source folder. The sequences in it appear in the list, with missing frames and files of unusual size.
-2. Choose an output folder, or tick "Replace the originals".
+2. Choose an output folder, or tick "Replace the originals (no output folder)".
 3. Press "Compress" and confirm.
 
 If you close the window during a run, it asks first and then finishes the current files.
@@ -80,6 +82,25 @@ Exit codes: `0` finished, `1` at least one file or folder failed, `2` refused be
 
 On Windows the program is a window application. A shell does not wait for it and shows the prompt too early. Use `start /wait` in cmd or `Start-Process -Wait` in PowerShell if you need the exit code.
 
+### Example
+
+This makes two test frames and compresses them. You need the source for it, and about 300 MB of space:
+
+```text
+cargo run --release --example make_test_frames -- frames 2
+cargo run --release --bin organics-exr-compressor -- frames -o frames_zip
+```
+
+The end of the output, the times depend on your computer:
+
+```text
+done: 2 compressed, 0 unchanged, 0 failed
+time: 0.8 s   throughput: 310.7 MB/s   (2 files)
+before: 245.2 MB   after: 42.4 MB   saved: 202.8 MB (82.7%)
+```
+
+The test frames are easy to compress. [What this says about real renders](#measurements)
+
 ### What ends up in the output folder
 
 The output folder should be able to stand in for the source. Files that already use the chosen method, deep EXR, broken EXR and all other formats are copied unchanged. Files with the same name in the output folder are overwritten, and the summary says how many. What could not be read and which symlinks were left out is listed, and the summary calls the output incomplete.
@@ -108,6 +129,7 @@ If a step fails, the new file is deleted, the original stays, and the file is re
 - **Symlinks** inside the source are neither followed nor copied. The source folder itself may be a symlink.
 - **After a crash or power failure** files ending in `.exr-compressor.tmp` can stay behind. They are recognised and not copied. You can delete them when no run is active.
 - **Not tested:** network drives and real deep files. The automatic tests run on Windows, Linux and macOS, on Windows without the cases for symlinks and unreadable files. The window was tried on macOS only.
+- **Translations:** an AI model wrote the German and Spanish README. No native speaker has checked them yet. If they differ, the English text counts.
 
 ## Measurements
 
@@ -138,4 +160,4 @@ Most useful are files that are rejected or reported as wrong although they are f
 
 ## License
 
-[Apache-2.0](LICENSE). The licenses of the packages and fonts inside the program are in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md). Not affiliated with the OpenEXR project or the Academy Software Foundation.
+[Apache-2.0](LICENSE). The licenses of the packages and fonts inside the program are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Not affiliated with the OpenEXR project or the Academy Software Foundation.

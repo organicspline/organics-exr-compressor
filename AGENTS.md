@@ -16,3 +16,4 @@ A Rust program that rewrites OpenEXR files with lossless compression. People run
 - After a change in `Cargo.lock` run `python3 scripts/third-party-licenses.py`.
 - Every change to limits or options also changes the README.
 - Use the plain hyphen everywhere, except in license texts.
+- README.md is the original. After a change, update README.de.md and README.es.md too, then the comment in their first line: the first 12 characters of `git hash-object README.md`.
