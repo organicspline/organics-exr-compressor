@@ -4,6 +4,7 @@
 //! nothing about EXR.
 
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
@@ -64,7 +65,63 @@ fn resolve(path: &Path) -> io::Result<PathBuf> {
 }
 
 fn same_file(a: &Path, b: &Path) -> bool {
-    a == b || same_file::is_same_file(a, b).unwrap_or(false)
+    a == b || same_file::is_same_file(a, b).unwrap_or(false) || same_except_case(a, b)
+}
+
+/// A path without the difference between upper and lower case.
+pub fn case_key(path: &Path) -> String {
+    path.to_string_lossy().to_lowercase()
+}
+
+/// The canonical path, also for a file that does not exist yet.
+pub fn real_path(path: &Path) -> PathBuf {
+    let in_folder = || Some(path.parent()?.canonicalize().ok()?.join(path.file_name()?));
+    path.canonicalize()
+        .ok()
+        .or_else(in_folder)
+        .unwrap_or_else(|| path.into())
+}
+
+/// Do two paths that differ only in upper and lower case lead to the same existing file?
+///
+/// On a network drive under Linux neither the canonical path nor the inode shows it: the
+/// system treats both spellings as two files, the server does not.
+fn same_except_case(a: &Path, b: &Path) -> bool {
+    case_key(a) == case_key(b)
+        && fs::symlink_metadata(a).is_ok()
+        && fs::symlink_metadata(b).is_ok()
+        && !listed_apart(a, b)
+}
+
+/// Are both names in the listing of their folder? Then they are two files.
+fn listed_apart(a: &Path, b: &Path) -> bool {
+    let mut folder = PathBuf::new();
+    for (x, y) in a.components().zip(b.components()) {
+        if x != y {
+            let listed = |name: &OsStr| {
+                fs::read_dir(&folder)
+                    .is_ok_and(|entries| entries.flatten().any(|e| e.file_name() == name))
+            };
+            if listed(x.as_os_str()) && listed(y.as_os_str()) {
+                return true;
+            }
+        }
+        folder.push(x);
+    }
+    false
+}
+
+/// Would writing to `path` hit the file `written`, whose path is the same except for
+/// upper and lower case?
+///
+/// Asks the file system by creating the file, because Linux may remember for a moment
+/// that a name on a network drive was free. The new file is then replaced by the output.
+pub fn is_taken_by(path: &Path, written: &Path) -> bool {
+    path == written
+        || match File::create_new(path) {
+            Ok(_) => false,
+            Err(_) => !listed_apart(path, written),
+        }
 }
 
 /// Is `inner` inside `outer`, or the same folder?
@@ -128,7 +185,9 @@ pub fn check_output_file(
         .parent()
         .and_then(|p| p.canonicalize().ok())
         .ok_or_else(|| t!("cannot resolve the output folder"))?;
-    if source_folders.contains(&folder) {
+    if source_folders.contains(&folder)
+        || source_folders.iter().any(|s| same_except_case(s, &folder))
+    {
         return Err(t!(
             "the output folder leads back into the source - left alone"
         ));
@@ -165,30 +224,6 @@ impl SourceState {
             now.handle == self.handle && now.bytes == self.bytes && now.modified == self.modified
         })
     }
-}
-
-/// What tells whether two spellings of a path lead to the same existing file.
-#[derive(Debug, PartialEq, Eq, Hash)]
-pub enum Identity {
-    Path(PathBuf),
-    #[cfg(unix)]
-    Inode(u64, u64),
-}
-
-/// The real path alone is not enough. For a network drive, Linux returns the spelling
-/// that was asked for, even if the server does not distinguish upper and lower case.
-pub fn identities(path: &Path) -> impl Iterator<Item = Identity> {
-    let real = path.canonicalize().ok().map(Identity::Path);
-    #[cfg(unix)]
-    let inode = {
-        use std::os::unix::fs::MetadataExt;
-        fs::metadata(path)
-            .ok()
-            .map(|m| Identity::Inode(m.dev(), m.ino()))
-    };
-    #[cfg(not(unix))]
-    let inode = None;
-    real.into_iter().chain(inode)
 }
 
 // ---------------------------------------------------------------- temporary file
@@ -367,6 +402,22 @@ mod tests {
         let _ = fs::remove_dir_all(&p);
         fs::create_dir_all(&p).unwrap();
         p.canonicalize().unwrap()
+    }
+
+    #[test]
+    fn upper_and_lower_case_are_told_apart_only_where_the_system_does() {
+        let folder = fresh_folder("spelling");
+        let (lower, upper) = (folder.join("x").join("f"), folder.join("X").join("f"));
+        fs::create_dir_all(folder.join("x")).unwrap();
+        fs::write(&lower, b"one").unwrap();
+        assert_eq!(same_except_case(&lower, &upper), upper.exists());
+        if !upper.exists() {
+            fs::create_dir_all(folder.join("X")).unwrap();
+            fs::write(&upper, b"two").unwrap();
+            assert!(!same_except_case(&lower, &upper));
+        }
+        assert!(!same_except_case(&lower, &folder.join("x").join("g")));
+        fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

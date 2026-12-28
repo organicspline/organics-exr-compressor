@@ -7,7 +7,7 @@
 //! attributes stay as they are. Before a file is replaced, the new file is read again
 //! and compared with the original.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -249,7 +249,10 @@ pub fn find(source: &Path, recursive: bool) -> Findings {
         if entry.file_type().is_dir() || (entry.depth() == 0 && path.is_dir()) {
             continue;
         }
-        if !entry.file_type().is_file() {
+        // The listing of some network drives calls a symlink a regular file.
+        let regular =
+            entry.file_type().is_file() && path.symlink_metadata().map_or(true, |m| m.is_file());
+        if !regular {
             findings.skipped.push(entry.into_path());
         } else if files::is_leftover(path) {
             findings.leftovers.push(entry.into_path());
@@ -666,8 +669,8 @@ pub fn check_run(
 struct RunState {
     /// Canonical folders of all source files.
     source_folders: HashSet<PathBuf>,
-    /// The output files written in this run.
-    written: Mutex<HashSet<files::Identity>>,
+    /// Canonical paths of the output files written in this run, found by `case_key`.
+    written: Mutex<HashMap<String, Vec<PathBuf>>>,
 }
 
 impl RunState {
@@ -716,13 +719,15 @@ fn put_in_place(
         // overwrite the first.
         let mut written = run.written.lock().unwrap_or_else(|e| e.into_inner());
         existed = std::fs::symlink_metadata(output).is_ok();
-        if existed && files::identities(output).any(|id| written.contains(&id)) {
+        let path = files::real_path(output);
+        let same_name = written.entry(files::case_key(&path)).or_default();
+        if same_name.iter().any(|p| files::is_taken_by(&path, p)) {
             return Err(t!(
                 "another source file has the same output name - not written"
             ));
         }
         temp.move_to(output).map_err(failed)?;
-        written.extend(files::identities(output));
+        same_name.push(files::real_path(output));
     }
     files::sync_folder_of(output);
     Ok(existed)

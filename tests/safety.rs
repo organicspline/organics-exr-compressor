@@ -375,7 +375,13 @@ fn replacing_keeps_permissions_and_modification_time() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(after.permissions().mode() & 0o777, 0o640);
+        // Some network drives do not store permissions. A renamed file shows it.
+        let (probe, renamed) = (base.join("probe"), base.join("renamed"));
+        fs::write(&probe, b"x").unwrap();
+        fs::set_permissions(&probe, fs::Permissions::from_mode(0o640)).unwrap();
+        fs::rename(&probe, &renamed).unwrap();
+        let possible = fs::metadata(&renamed).unwrap().permissions().mode() & 0o777;
+        assert_eq!(after.permissions().mode() & 0o777, possible);
     }
     assert_eq!(count_temp_files(&source), 0);
 }
