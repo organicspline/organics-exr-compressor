@@ -7,7 +7,7 @@
 //! attributes stay as they are. Before a file is replaced, the new file is read again
 //! and compared with the original.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -669,8 +669,8 @@ pub fn check_run(
 struct RunState {
     /// Canonical folders of all source files.
     source_folders: HashSet<PathBuf>,
-    /// Canonical paths of the output files written in this run, found by `case_key`.
-    written: Mutex<HashMap<String, Vec<PathBuf>>>,
+    /// The output files written in this run.
+    written: Mutex<files::Written>,
 }
 
 impl RunState {
@@ -719,15 +719,13 @@ fn put_in_place(
         // overwrite the first.
         let mut written = run.written.lock().unwrap_or_else(|e| e.into_inner());
         existed = std::fs::symlink_metadata(output).is_ok();
-        let path = files::real_path(output);
-        let same_name = written.entry(files::case_key(&path)).or_default();
-        if same_name.iter().any(|p| files::is_taken_by(&path, p)) {
+        if written.would_be_hit(output) {
             return Err(t!(
                 "another source file has the same output name - not written"
             ));
         }
         temp.move_to(output).map_err(failed)?;
-        same_name.push(files::real_path(output));
+        written.add(output);
     }
     files::sync_folder_of(output);
     Ok(existed)
@@ -1323,6 +1321,32 @@ mod tests {
         // silently.
         assert_eq!(s.written, std::fs::read_dir(&output).unwrap().count());
         assert_eq!(s.written + s.failed, 2);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_the_output_folder_does_not_hide_a_written_file() {
+        let folder = fresh_folder("hidden");
+        let output = folder.join("out");
+        std::fs::create_dir_all(&output).unwrap();
+        std::fs::write(folder.join("other"), b"x").unwrap();
+        std::os::unix::fs::symlink(folder.join("other"), output.join("a.exr")).unwrap();
+        let jobs = [("one", "a.exr"), ("two", "a.EXR")].map(|(from, name)| {
+            Job::Compress(small_exr(&folder.join(from), name), output.join(name))
+        });
+        let quiet = |_: String, _: usize, _: usize| {};
+        let s = run(
+            &jobs,
+            &Findings::default(),
+            &settings(),
+            1,
+            &quiet,
+            &AtomicBool::new(false),
+        );
+        assert_eq!(s.written, std::fs::read_dir(&output).unwrap().count());
+        assert_eq!(s.written + s.failed, 2);
+        assert_eq!(std::fs::read(folder.join("other")).unwrap(), b"x");
         std::fs::remove_dir_all(&folder).unwrap();
     }
 

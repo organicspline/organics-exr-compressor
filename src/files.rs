@@ -3,7 +3,7 @@
 //! Everything that keeps a source file from getting lost lives here. This module knows
 //! nothing about EXR.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
@@ -69,17 +69,8 @@ fn same_file(a: &Path, b: &Path) -> bool {
 }
 
 /// A path without the difference between upper and lower case.
-pub fn case_key(path: &Path) -> String {
+fn case_key(path: &Path) -> String {
     path.to_string_lossy().to_lowercase()
-}
-
-/// The canonical path, also for a file that does not exist yet.
-pub fn real_path(path: &Path) -> PathBuf {
-    let in_folder = || Some(path.parent()?.canonicalize().ok()?.join(path.file_name()?));
-    path.canonicalize()
-        .ok()
-        .or_else(in_folder)
-        .unwrap_or_else(|| path.into())
 }
 
 /// Do two paths that differ only in upper and lower case lead to the same existing file?
@@ -111,12 +102,64 @@ fn listed_apart(a: &Path, b: &Path) -> bool {
     false
 }
 
+/// Output files written in one run, so that a second one with the same name does not
+/// replace the first.
+///
+/// No single sign is enough: the path misses other spellings, the inode is not reliable on
+/// network drives and does not exist on Windows.
+#[derive(Default)]
+pub struct Written {
+    /// Found by `case_key`.
+    paths: HashMap<String, Vec<PathBuf>>,
+    inodes: HashSet<(u64, u64)>,
+}
+
+impl Written {
+    /// Call it after the file is in place.
+    pub fn add(&mut self, path: &Path) {
+        let real = path.canonicalize().unwrap_or_else(|_| path.into());
+        self.paths.entry(case_key(&real)).or_default().push(real);
+        self.inodes.extend(inode(path));
+    }
+
+    /// Would writing to `path` hit one of these files?
+    ///
+    /// A link at `path` is not followed, because the output replaces the link.
+    pub fn would_be_hit(&self, path: &Path) -> bool {
+        if inode(path).is_some_and(|i| self.inodes.contains(&i)) {
+            return true;
+        }
+        let is_link = fs::symlink_metadata(path).is_ok_and(|m| m.is_symlink());
+        let in_folder = || Some(path.parent()?.canonicalize().ok()?.join(path.file_name()?));
+        let real = path.canonicalize().ok().filter(|_| !is_link);
+        [real, in_folder()].into_iter().flatten().any(|p| {
+            let same = self.paths.get(&case_key(&p));
+            same.is_some_and(|same| same.iter().any(|w| is_taken_by(&p, w)))
+        })
+    }
+}
+
+/// Which file a name stands for. A link counts as itself.
+fn inode(path: &Path) -> Option<(u64, u64)> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let m = fs::symlink_metadata(path).ok()?;
+        Some((m.dev(), m.ino()))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        None
+    }
+}
+
 /// Would writing to `path` hit the file `written`, whose path is the same except for
 /// upper and lower case?
 ///
 /// Asks the file system by creating the file, because Linux may remember for a moment
 /// that a name on a network drive was free. The new file is then replaced by the output.
-pub fn is_taken_by(path: &Path, written: &Path) -> bool {
+fn is_taken_by(path: &Path, written: &Path) -> bool {
     path == written
         || match File::create_new(path) {
             Ok(_) => false,
