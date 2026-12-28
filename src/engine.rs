@@ -1188,7 +1188,7 @@ mod tests {
         let single = find(&folder.join("beauty.0002.exr"), true);
         assert_eq!(single.sequences.len(), 1);
         assert_eq!(single.sequences[0].range, Some((2, 2)));
-        std::fs::remove_dir_all(&folder).unwrap();
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]
@@ -1231,7 +1231,7 @@ mod tests {
         std::fs::write(folder.join("broken.exr"), b"no").unwrap();
         assert!(describe(&folder.join("broken.exr"))[1].contains("cannot read"));
         assert!(!read_header(&folder.join("broken.exr")).readable);
-        std::fs::remove_dir_all(&folder).unwrap();
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]
@@ -1291,7 +1291,7 @@ mod tests {
             1,
             "temporary file left"
         );
-        std::fs::remove_dir_all(&folder).unwrap();
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]
@@ -1321,7 +1321,7 @@ mod tests {
         // silently.
         assert_eq!(s.written, std::fs::read_dir(&output).unwrap().count());
         assert_eq!(s.written + s.failed, 2);
-        std::fs::remove_dir_all(&folder).unwrap();
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[cfg(unix)]
@@ -1347,7 +1347,7 @@ mod tests {
         assert_eq!(s.written, std::fs::read_dir(&output).unwrap().count());
         assert_eq!(s.written + s.failed, 2);
         assert_eq!(std::fs::read(folder.join("other")).unwrap(), b"x");
-        std::fs::remove_dir_all(&folder).unwrap();
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]
@@ -1361,7 +1361,7 @@ mod tests {
         };
         assert!(compress(&path, None, &s, &RunState::default()).is_err());
         assert_eq!(std::fs::read(&path).unwrap(), before);
-        std::fs::remove_dir_all(&folder).unwrap();
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]

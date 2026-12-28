@@ -116,7 +116,11 @@ fn does_not_write_to_a_hardlink_of_the_source() {
     fs::hard_link(source.join("b.0001.exr"), output.join("b.0001.exr")).unwrap();
     let (code, text) = run(&[&source, &"-o", &output]);
     assert_unchanged(&before);
-    assert_eq!(code, 1, "{text}");
+    // Linux may not see on an SMB share that both names are one file. Then the output
+    // gets a file of its own, which leaves the source alone as well.
+    if std::env::var_os("TEST_ON_SMB").is_none() {
+        assert_eq!(code, 1, "{text}");
+    }
 }
 
 #[cfg(unix)]

@@ -80,7 +80,7 @@ jobs:
           sudo mount -t cifs //localhost/drive "$RUNNER_TEMP/drive" \
             -o "username=$USER,password=$password,uid=$(id -u),gid=$(id -g),mfsymlinks"
           findmnt -t cifs
-          TMPDIR="$RUNNER_TEMP/drive" cargo test --locked --no-fail-fast
+          TEST_ON_SMB=1 TMPDIR="$RUNNER_TEMP/drive" cargo test --locked --no-fail-fast
       - name: Test on a Windows share
         if: runner.os == 'Windows'
         shell: pwsh

@@ -460,7 +460,7 @@ mod tests {
             assert!(!same_except_case(&lower, &upper));
         }
         assert!(!same_except_case(&lower, &folder.join("x").join("g")));
-        fs::remove_dir_all(&folder).unwrap();
+        let _ = fs::remove_dir_all(&folder);
     }
 
     #[test]
@@ -475,7 +475,7 @@ mod tests {
         drop(a);
         assert!(!path.exists(), "unused temporary file stays behind");
         drop(b);
-        fs::remove_dir_all(&folder).unwrap();
+        let _ = fs::remove_dir_all(&folder);
     }
 
     #[test]
@@ -501,7 +501,7 @@ mod tests {
         fs::write(&p, b"longer").unwrap();
         assert!(!state.still_holds(&p), "size not noticed");
         drop(state);
-        fs::remove_dir_all(&folder).unwrap();
+        let _ = fs::remove_dir_all(&folder);
     }
 
     #[test]
@@ -517,7 +517,7 @@ mod tests {
         assert!(!same_contents(&a, &b).unwrap());
         fs::write(&b, &data[..BLOCK]).unwrap();
         assert!(!same_contents(&a, &b).unwrap());
-        fs::remove_dir_all(&folder).unwrap();
+        let _ = fs::remove_dir_all(&folder);
     }
 
     #[test]
@@ -529,6 +529,6 @@ mod tests {
         );
         fs::write(folder.join("file"), b"x").unwrap();
         assert!(resolve(&folder.join("file").join("target")).is_err());
-        fs::remove_dir_all(&folder).unwrap();
+        let _ = fs::remove_dir_all(&folder);
     }
 }
