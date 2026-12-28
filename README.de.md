@@ -1,4 +1,4 @@
-<!-- README.md a8605933b012 -->
+<!-- README.md d991fcc2f538 -->
 
 <img src="assets/logo.svg" width="96" alt="">
 
@@ -52,7 +52,7 @@ Zum Entfernen löschst du die Datei. Es speichert keine Einstellungen.
 
 ### Fenster
 
-Starte das Programm ohne Argumente. Das Fenster startet auf Englisch. Das Menü rechts stellt es auf Deutsch oder Spanisch um, bis du es schließt. Fehlertexte deines Systems und der EXR-Bibliothek bleiben, wie sie sind, und die Kommandozeile ist immer englisch.
+Starte das Programm ohne Argumente. Das Fenster startet auf Englisch. Das Menü rechts stellt es auf Deutsch oder Spanisch um, bis du es schließt. Das Protokoll eines fertigen Durchlaufs behält seine Sprache. Fehlertexte deines Systems und der EXR-Bibliothek bleiben, wie sie sind, und die Kommandozeile ist immer englisch.
 
 1. Wähle den Quellordner. Die Sequenzen darin erscheinen in der Liste, mit fehlenden Frames und Dateien von ungewöhnlicher Größe. Bildgröße, Kanäle und Kompression stammen nur aus dem ersten Frame.
 2. Wähle einen Ausgabeordner oder setz das Häkchen bei "Originale ersetzen (kein Ausgabeordner)".
@@ -88,6 +88,28 @@ Exit-Codes: `0` fertig, `1` mindestens eine Datei oder ein Ordner ist fehlgeschl
 
 Unter Windows ist das Programm eine Fensteranwendung. Eine Shell wartet nicht darauf und zeigt die Eingabeaufforderung zu früh. Nimm `start /wait` in cmd oder `Start-Process -Wait` in PowerShell, wenn du den Exit-Code brauchst.
 
+### Geschwindigkeit und Netzlaufwerke
+
+Wie lange ein Durchlauf dauert, hängt von drei Einstellungen ab.
+
+**Methode.** Alle sind verlustfrei. Sie unterscheiden sich in Größe und Zeit.
+
+| Methode | Wie sie arbeitet | Wofür |
+|---|---|---|
+| `zip` | zip, je 16 Zeilen zusammen | der Standard und die übliche Wahl für Renderings |
+| `zips` | zip, jede Zeile einzeln | wenn dein Programm einzelne Zeilen liest. Die Dateien sind oft etwas größer als mit `zip` |
+| `piz` | Wavelet | oft gut für körnige Bilder |
+| `rle` | Lauflängenkodierung | sehr schnell, spart aber wenig |
+| `none` | keine Kompression | wenn ein Programm komprimierte Dateien nicht lesen kann |
+
+**Dateien gleichzeitig.** "automatisch" nimmt die Zahl der Kerne minus zwei, höchstens 16. Bei Dateien über 300 MB sind es höchstens 4, über 800 MB höchstens 2, weil jede davon doppelt im Arbeitsspeicher liegt. Willst du die Zahl selbst wählen, nimm das Häkchen bei "automatisch" weg und trag sie ein, oder nutze auf der Kommandozeile `-j`.
+
+**Eine Datei mit allen Kernen.** `--sequential` nimmt eine Datei nach der anderen und lässt alle Kerne daran arbeiten. Das braucht am wenigsten Arbeitsspeicher und passt für einzelne, sehr große Dateien. Das gibt es nur auf der Kommandozeile.
+
+**Auf einem Netzlaufwerk** bestimmt meist die Verbindung das Tempo, nicht der Prozessor. Das ganze Original wandert auf deinen Rechner, die kleinere neue Datei wandert zurück, und für die Prüfung wird sie noch einmal gelesen. "automatisch" weiß nicht, wie schnell deine Verbindung ist. Ist ein Durchlauf langsam oder bremst er andere im Netz aus, probier weniger Dateien gleichzeitig, etwa 2 oder 4. Hat der Prozessor wenig zu tun und ist die Verbindung schnell, probier mehr. Unter Windows zeigt das Fenster neben der Zahl "Netzlaufwerk" an, wenn der Quellordner auf einem liegt. Unter macOS und Linux erscheint das nicht, der Rat gilt dort genauso.
+
+Ohne die Prüfung entfällt das zweite Lesen. Das geht nur mit einem Ausgabeordner, und es ist die falsche Stelle zum Zeitsparen, wenn du die Originale danach löschen willst.
+
 ### Beispiel
 
 Das erzeugt zwei Test-Frames und komprimiert sie. Du brauchst dafür den Quellcode und etwa 300 MB Platz:
@@ -116,7 +138,7 @@ Das Programm startet nicht, wenn der Ausgabeordner die Quelle ist, in ihr liegt 
 ## Wie die Prüfung funktioniert
 
 1. Die neue Datei bekommt einen eindeutigen temporären Namen neben ihrem Ziel und wird mit `fsync` auf die Platte gespeichert.
-2. Sie wird wieder gelesen und mit dem Original verglichen: Parts, Größen, Kanalnamen, Bittiefen, Attribute und alle Pixel. Pixel werden als Bits verglichen, nicht als Zahlen. Das ist wichtig bei NaN, das nie gleich sich selbst ist, und bei -0,0, das gleich 0,0 ist.
+2. Sie wird noch einmal gelesen und mit dem Original verglichen: Parts, Größen, Kanalnamen, Bittiefen, Attribute und alle Pixel. Pixel werden als Bits verglichen, nicht als Zahlen. Das ist wichtig bei NaN, das nie gleich sich selbst ist, und bei -0,0, das gleich 0,0 ist.
 3. Die Attribute im Header werden ein zweites Mal als rohe Bytes verglichen, ohne die EXR-Bibliothek.
 4. Das Programm schaut nach, ob sich die Quelle inzwischen geändert hat.
 5. Erst dann bekommt die neue Datei ihren endgültigen Namen.
@@ -134,7 +156,8 @@ Schlägt ein Schritt fehl, wird die neue Datei gelöscht, das Original bleibt, u
 - **Hardlinks:** Die anderen Namen einer ersetzten Datei zeigen weiter auf die alte, unkomprimierte Fassung. Platz wird dann nicht gespart.
 - **Symlinks** in der Quelle werden weder verfolgt noch kopiert. Der Quellordner selbst darf ein Symlink sein.
 - **Nach Strg+C, einem Absturz oder Stromausfall** können Dateien mit der Endung `.exr-compressor.tmp` zurückbleiben, neben den Originalen oder im Ausgabeordner. Starte denselben Befehl noch einmal, um die Arbeit abzuschließen. In der Quelle werden sie erkannt und nicht kopiert. Du kannst sie löschen, wenn kein Durchlauf aktiv ist.
-- **Nicht getestet:** Netzlaufwerke und echte Deep-Dateien. Die automatischen Tests laufen unter Windows, Linux und macOS, unter Windows ohne die Fälle für Symlinks und nicht lesbare Dateien. Das Fenster wurde nur unter macOS ausprobiert.
+- **Netzlaufwerke:** Die automatischen Tests laufen auch auf einer SMB-Freigabe, unter Windows und unter Linux. Beide Enden sind dort derselbe Rechner, deshalb sagt das nichts über die Geschwindigkeit oder eine abreißende Verbindung. Andere Systeme wie NFS und ein Mac mit Netzlaufwerk sind nicht getestet.
+- **Nicht getestet:** echte Deep-Dateien. Die automatischen Tests laufen unter Windows, Linux und macOS, unter Windows ohne die Fälle für Symlinks und nicht lesbare Dateien. Das Fenster wurde nur unter macOS ausprobiert.
 - **Übersetzungen:** Ein KI-Modell hat die deutsche und die spanische README und die Texte des Fensters in diesen Sprachen geschrieben. Noch kein Muttersprachler hat sie geprüft. Bei Abweichungen gilt der englische Text.
 
 ## Messwerte

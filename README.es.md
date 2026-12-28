@@ -1,4 +1,4 @@
-<!-- README.md a8605933b012 -->
+<!-- README.md d991fcc2f538 -->
 
 <img src="assets/logo.svg" width="96" alt="">
 
@@ -52,13 +52,13 @@ Para quitarlo, borra el archivo. No guarda ninguna configuración.
 
 ### Ventana
 
-Inicia el programa sin argumentos. La ventana empieza en inglés. El menú de la derecha la cambia a alemán o español hasta que la cierres. Los textos de error de tu sistema y de la biblioteca EXR se quedan como están, y la línea de comandos siempre está en inglés.
+Inicia el programa sin argumentos. La ventana empieza en inglés. El menú de la derecha la cambia a alemán o español hasta que la cierres. El registro de un proceso terminado conserva su idioma. Los textos de error de tu sistema y de la biblioteca EXR se quedan como están, y la línea de comandos siempre está en inglés.
 
 1. Elige la carpeta de origen. Sus secuencias aparecen en la lista, con los fotogramas que faltan y los archivos de tamaño inusual. El tamaño de imagen, los canales y la compresión se leen solo del primer fotograma.
 2. Elige una carpeta de salida o marca "Reemplazar los originales (sin carpeta de salida)".
 3. Pulsa "Comprimir" y confirma.
 
-Si cierras la ventana durante una ejecución, primero pregunta y luego termina los archivos en curso.
+Si cierras la ventana durante el proceso, primero pregunta y luego termina los archivos en curso.
 
 ### Línea de comandos
 
@@ -84,9 +84,31 @@ organics-exr-compressor renders --in-place
 | `--no-recurse` | ignorar las subcarpetas |
 | `--no-extras` | no copiar los archivos que no son EXR |
 
-Códigos de salida: `0` terminado, `1` falló al menos un archivo o una carpeta, o una ejecución omitió enlaces simbólicos y archivos especiales, `2` rechazado antes de escribir nada.
+Códigos de salida: `0` terminado, `1` falló al menos un archivo o una carpeta, o se omitieron enlaces simbólicos y archivos especiales, `2` rechazado antes de escribir nada.
 
 En Windows el programa es una aplicación de ventana. La shell no espera a que termine y muestra el prompt demasiado pronto. Usa `start /wait` en cmd o `Start-Process -Wait` en PowerShell si necesitas el código de salida.
+
+### Velocidad y unidades de red
+
+Lo que tarda el proceso depende de tres ajustes.
+
+**Método.** Ninguno tiene pérdida. Se diferencian en tamaño y tiempo.
+
+| Método | Cómo funciona | Cuándo usarlo |
+|---|---|---|
+| `zip` | zip, en bloques de 16 líneas | el predeterminado y lo habitual para renders |
+| `zips` | zip, línea por línea | si tu programa lee líneas sueltas. Los archivos suelen ser algo más grandes que con `zip` |
+| `piz` | wavelet | suele ir bien con imágenes con grano |
+| `rle` | codificación RLE | muy rápido, pero ahorra poco |
+| `none` | sin compresión | si un programa no puede leer archivos comprimidos |
+
+**Archivos a la vez.** "automático" usa el número de núcleos menos dos, como máximo 16. Con archivos de más de 300 MB usa como máximo 4, y de más de 800 MB como máximo 2, porque cada uno ocupa el doble de su tamaño en la memoria. Para elegir tú el número, desmarca "automático" y escríbelo, o usa `-j` en la línea de comandos.
+
+**Un archivo con todos los núcleos.** `--sequential` procesa los archivos de uno en uno, con todos los núcleos trabajando en cada uno. Es lo que menos memoria necesita y va bien con archivos sueltos muy grandes. Solo existe en la línea de comandos.
+
+**En una unidad de red** suele ser la conexión la que marca el ritmo, no el procesador. El original completo viaja hasta tu equipo, el archivo nuevo, más pequeño, viaja de vuelta, y para la comprobación se lee otra vez. "automático" no sabe lo rápida que es tu conexión. Si el proceso va lento o molesta a otras personas en la red, prueba con menos archivos a la vez, por ejemplo 2 o 4. Si el procesador tiene poco que hacer y la conexión es rápida, prueba con más. En Windows, la ventana muestra "unidad de red" junto al número cuando la carpeta de origen está en una. En macOS y Linux no aparece, pero el consejo es el mismo.
+
+Sin la comprobación te ahorras la segunda lectura. Solo es posible con una carpeta de salida, y no es buen sitio para ahorrar tiempo si después quieres borrar los originales.
 
 ### Ejemplo
 
@@ -133,8 +155,9 @@ Si falla un paso, el archivo nuevo se borra, el original se queda y el archivo s
 - **Al reemplazar**, los permisos y la fecha de modificación se conservan donde el sistema lo permite. Las listas de control de acceso, los atributos extendidos como las etiquetas del Finder y, en Windows, el propietario no se conservan.
 - **Enlaces duros:** los otros nombres de un archivo reemplazado siguen apuntando a la versión antigua, sin comprimir. En ese caso no se ahorra espacio.
 - **Los enlaces simbólicos** dentro del origen ni se siguen ni se copian. La propia carpeta de origen puede ser un enlace simbólico.
-- **Tras Ctrl+C, un cierre inesperado o un corte de luz** pueden quedar archivos que terminan en `.exr-compressor.tmp`, junto a los originales o en la carpeta de salida. Repite el mismo comando para terminar el trabajo. En el origen se reconocen y no se copian. Puedes borrarlos cuando no haya ninguna ejecución activa.
-- **Sin probar:** unidades de red y archivos deep reales. Las pruebas automáticas se ejecutan en Windows, Linux y macOS, en Windows sin los casos de enlaces simbólicos y archivos ilegibles. La ventana solo se probó en macOS.
+- **Tras Ctrl+C, un cierre inesperado o un corte de luz** pueden quedar archivos que terminan en `.exr-compressor.tmp`, junto a los originales o en la carpeta de salida. Repite el mismo comando para terminar el trabajo. En el origen se reconocen y no se copian. Puedes borrarlos cuando no haya ningún proceso en marcha.
+- **Unidades de red:** las pruebas automáticas también se ejecutan en un recurso compartido SMB, en Windows y en Linux. Allí ambos extremos son el mismo equipo, así que no dicen nada sobre la velocidad ni sobre una conexión que se corta. Otros sistemas como NFS, y un Mac con una unidad de red, no están probados.
+- **Sin probar:** archivos deep reales. Las pruebas automáticas se ejecutan en Windows, Linux y macOS, en Windows sin los casos de enlaces simbólicos y archivos ilegibles. La ventana solo se probó en macOS.
 - **Traducciones:** un modelo de IA escribió los README en alemán y en español y los textos de la ventana en estos idiomas. Ningún hablante nativo los ha revisado todavía. Si hay diferencias, prevalece el texto en inglés.
 
 ## Mediciones

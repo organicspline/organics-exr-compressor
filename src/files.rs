@@ -167,6 +167,30 @@ impl SourceState {
     }
 }
 
+/// What tells whether two spellings of a path lead to the same existing file.
+#[derive(Debug, PartialEq, Eq, Hash)]
+pub enum Identity {
+    Path(PathBuf),
+    #[cfg(unix)]
+    Inode(u64, u64),
+}
+
+/// The real path alone is not enough. For a network drive, Linux returns the spelling
+/// that was asked for, even if the server does not distinguish upper and lower case.
+pub fn identities(path: &Path) -> impl Iterator<Item = Identity> {
+    let real = path.canonicalize().ok().map(Identity::Path);
+    #[cfg(unix)]
+    let inode = {
+        use std::os::unix::fs::MetadataExt;
+        fs::metadata(path)
+            .ok()
+            .map(|m| Identity::Inode(m.dev(), m.ino()))
+    };
+    #[cfg(not(unix))]
+    let inode = None;
+    real.into_iter().chain(inode)
+}
+
 // ---------------------------------------------------------------- temporary file
 
 /// Temporary file next to the target. Unless it is moved into place, it disappears.
@@ -374,8 +398,10 @@ mod tests {
         let y = File::options().write(true).open(folder.join("y")).unwrap();
         y.set_modified(time).unwrap();
         drop(y);
-        fs::rename(folder.join("y"), &p).unwrap();
-        assert!(!state.still_holds(&p), "swap not noticed");
+        // A Windows share refuses this while the source is open. Then nothing changed.
+        let swapped = fs::rename(folder.join("y"), &p).is_ok();
+        assert_eq!(state.still_holds(&p), !swapped, "swap not noticed");
+        drop(state);
 
         let state = SourceState::of(&p).unwrap();
         fs::write(&p, b"longer").unwrap();

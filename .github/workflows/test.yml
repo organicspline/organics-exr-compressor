@@ -80,7 +80,7 @@ jobs:
           sudo mount -t cifs //localhost/drive "$RUNNER_TEMP/drive" \
             -o "username=$USER,password=$password,uid=$(id -u),gid=$(id -g),mfsymlinks"
           findmnt -t cifs
-          TMPDIR="$RUNNER_TEMP/drive" cargo test --locked
+          TMPDIR="$RUNNER_TEMP/drive" cargo test --locked --no-fail-fast
       - name: Test on a Windows share
         if: runner.os == 'Windows'
         shell: pwsh
@@ -88,7 +88,7 @@ jobs:
           New-Item -ItemType Directory C:\drive | Out-Null
           $env:TMP = $env:TEMP = '\\localhost\C$\drive'
           Get-ChildItem $env:TMP
-          cargo test --locked -- --include-ignored
+          cargo test --locked --no-fail-fast -- --include-ignored
 
   # Looks for keys and passwords in the whole history.
   secrets:

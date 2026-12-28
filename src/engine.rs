@@ -666,8 +666,8 @@ pub fn check_run(
 struct RunState {
     /// Canonical folders of all source files.
     source_folders: HashSet<PathBuf>,
-    /// Canonical paths of the output files written in this run.
-    written: Mutex<HashSet<PathBuf>>,
+    /// The output files written in this run.
+    written: Mutex<HashSet<files::Identity>>,
 }
 
 impl RunState {
@@ -716,13 +716,13 @@ fn put_in_place(
         // overwrite the first.
         let mut written = run.written.lock().unwrap_or_else(|e| e.into_inner());
         existed = std::fs::symlink_metadata(output).is_ok();
-        if existed && output.canonicalize().is_ok_and(|p| written.contains(&p)) {
+        if existed && files::identities(output).any(|id| written.contains(&id)) {
             return Err(t!(
                 "another source file has the same output name - not written"
             ));
         }
         temp.move_to(output).map_err(failed)?;
-        written.extend(output.canonicalize());
+        written.extend(files::identities(output));
     }
     files::sync_folder_of(output);
     Ok(existed)

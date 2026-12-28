@@ -50,7 +50,7 @@ To remove it, delete the file. It stores no settings.
 
 ### Window
 
-Start the program without arguments. The window starts in English. The menu on the right switches it to German or Spanish until you close it. Error texts of your system and of the EXR library stay as they are, and the command line is always English.
+Start the program without arguments. The window starts in English. The menu on the right switches it to German or Spanish until you close it. The log of a finished run keeps its language. Error texts of your system and of the EXR library stay as they are, and the command line is always English.
 
 1. Choose the source folder. The sequences in it appear in the list, with missing frames and files of unusual size. Image size, channels and compression are read from the first frame only.
 2. Choose an output folder, or tick "Replace the originals (no output folder)".
@@ -85,6 +85,28 @@ organics-exr-compressor renders --in-place
 Exit codes: `0` finished, `1` at least one file or folder failed, or symlinks and special files were left out of a run, `2` refused before anything was written.
 
 On Windows the program is a window application. A shell does not wait for it and shows the prompt too early. Use `start /wait` in cmd or `Start-Process -Wait` in PowerShell if you need the exit code.
+
+### Speed and network drives
+
+How long a run takes depends on three settings.
+
+**Method.** All of them are lossless. They differ in size and time.
+
+| Method | How it works | When to use it |
+|---|---|---|
+| `zip` | zip, 16 lines at a time | the default and the usual choice for renders |
+| `zips` | zip, one line at a time | if your program reads single lines. Files are often a little larger than with `zip` |
+| `piz` | wavelet | often good for grainy images |
+| `rle` | run-length encoding | very fast, but saves little |
+| `none` | no compression | if a program cannot read compressed files |
+
+**Files at once.** "automatic" takes the number of cores minus two, at most 16. With files above 300 MB it takes at most 4, above 800 MB at most 2, because each of them is held in memory twice. To choose the number yourself, untick "automatic" and enter it, or use `-j` on the command line.
+
+**One file with all cores.** `--sequential` takes one file at a time and lets all cores work on it. That needs the least memory and suits single, very large files. It exists only on the command line.
+
+**On a network drive** the connection usually sets the pace, not the processor. The whole original travels to your computer, the smaller new file travels back, and for the check it is read once more. "automatic" does not know how fast your connection is. If a run is slow or others in the network notice it, try fewer files at once, such as 2 or 4. If the processor has little to do and the connection is fast, try more. On Windows the window shows "network drive" next to the number when the source folder is on one. macOS and Linux do not show that, but the same advice applies.
+
+Skipping the check saves the second reading. You can only do that with an output folder, and it is the wrong place to save time if you want to delete the originals afterwards.
 
 ### Example
 
@@ -132,7 +154,8 @@ If a step fails, the new file is deleted, the original stays, and the file is re
 - **Hardlinks:** the other names of a replaced file keep pointing to the old, uncompressed version. No space is saved then.
 - **Symlinks** inside the source are neither followed nor copied. The source folder itself may be a symlink.
 - **After Ctrl+C, a crash or a power failure** files ending in `.exr-compressor.tmp` can stay behind, next to the originals or in the output folder. Start the same command again to finish the work. In the source they are recognised and not copied. You can delete them when no run is active.
-- **Not tested:** network drives and real deep files. The automatic tests run on Windows, Linux and macOS, on Windows without the cases for symlinks and unreadable files. The window was tried on macOS only.
+- **Network drives:** the automatic tests also run on an SMB share, on Windows and on Linux. Both ends are the same computer there, so this says nothing about speed or about a connection that breaks. Other systems such as NFS, and a Mac with a network drive, are not tested.
+- **Not tested:** real deep files. The automatic tests run on Windows, Linux and macOS, on Windows without the cases for symlinks and unreadable files. The window was tried on macOS only.
 - **Translations:** an AI model wrote the German and Spanish README and the texts of the window in these languages. No native speaker has checked them yet. If they differ, the English text counts.
 
 ## Measurements
