@@ -258,7 +258,6 @@ impl App {
         self.started = Instant::now();
         self.running = true;
         self.cancel = Default::default();
-        self.status = t!("Working ...");
 
         let (sender, receiver) = channel();
         self.messages = Some(receiver);
@@ -283,14 +282,18 @@ impl App {
 
     fn progress_text(&self) -> String {
         let (done, total) = self.progress;
-        let mut text = t!("{0} of {1}", done, total);
-        if done > 0 {
-            let elapsed = self.started.elapsed().as_secs_f64();
-            text.push_str(&format!("   {}", t!("{0} elapsed", duration_text(elapsed))));
-            if done < total {
-                let left = elapsed / done as f64 * (total - done) as f64;
-                text.push_str(&format!("   {}", t!("about {0} left", duration_text(left))));
-            }
+        let elapsed = self.started.elapsed().as_secs_f64();
+        let mut text = if done == 0 {
+            t!("Working ...")
+        } else {
+            t!("{0} of {1}", done, total)
+        };
+        text.push_str(&format!("   {}", t!("{0} elapsed", duration_text(elapsed))));
+        // Small copied files come first and finish at once. An estimate from them alone
+        // would be far too short.
+        if done >= self.threads && done < total {
+            let left = elapsed / done as f64 * (total - done) as f64;
+            text.push_str(&format!("   {}", t!("about {0} left", duration_text(left))));
         }
         text
     }
@@ -304,9 +307,6 @@ impl App {
                 Ok(Message::Line(text, done, total)) => {
                     self.log.push(text);
                     self.progress = (done, total);
-                    if !self.cancel.load(Ordering::Relaxed) {
-                        self.status = self.progress_text();
-                    }
                 }
                 Ok(Message::Finished(summary)) => return self.finish_run(&summary),
                 Err(TryRecvError::Empty) => break,
@@ -319,6 +319,11 @@ impl App {
             }
         }
         self.messages = Some(messages);
+        // In every frame and not only after a file, so that the clock keeps running while
+        // large files are on their way.
+        if !self.cancel.load(Ordering::Relaxed) {
+            self.status = self.progress_text();
+        }
     }
 
     fn finish_run(&mut self, s: &engine::Summary) {
@@ -822,6 +827,28 @@ mod tests {
     fn closing_without_a_run_just_closes() {
         let commands = frame(&mut App::default(), &egui::Context::default(), true);
         assert!(!commands.contains(&egui::ViewportCommand::CancelClose));
+    }
+
+    #[test]
+    fn the_clock_runs_while_the_first_files_take_long() {
+        let ctx = egui::Context::default();
+        let (sender, receiver) = channel();
+        let mut app = App {
+            running: true,
+            messages: Some(receiver),
+            threads: 2,
+            progress: (0, 4),
+            started: Instant::now().checked_sub(Duration::from_secs(20)).unwrap(),
+            ..Default::default()
+        };
+        frame(&mut app, &ctx, false);
+        assert!(app.status.contains("elapsed"), "{}", app.status);
+        // Two files run at once, so the first one alone says little about the rest.
+        for (done, estimate) in [(1, false), (2, true)] {
+            sender.send(Message::Line("x".into(), done, 4)).unwrap();
+            frame(&mut app, &ctx, false);
+            assert_eq!(app.status.contains("left"), estimate, "{}", app.status);
+        }
     }
 
     #[test]

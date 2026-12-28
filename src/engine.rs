@@ -1243,6 +1243,14 @@ mod tests {
         assert_eq!(method_name(Compression::DWAA(None)), "dwaa");
     }
 
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "needs the share \\\\localhost\\C$, see the workflow"]
+    fn recognises_a_real_network_drive() {
+        assert!(is_network_path(Path::new(r"\\localhost\C$\Windows")));
+        assert!(!is_network_path(Path::new(r"C:\Windows")));
+    }
+
     #[test]
     fn recognises_network_paths() {
         assert!(is_unc(r"\\?\UNC\server\share\x"));

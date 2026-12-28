@@ -53,6 +53,43 @@ jobs:
             python tests/crosscheck.py frames "out/$method"
           done
 
+  # Runs the tests in a folder that is reached over SMB, like a network drive.
+  network-drive:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - run: rustup default stable
+      - run: cargo test --locked --no-run
+      - name: Test on a Samba share
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy samba cifs-utils
+          mkdir -p "$RUNNER_TEMP/shared" "$RUNNER_TEMP/drive"
+          printf '[drive]\npath = %s\nread only = no\n' "$RUNNER_TEMP/shared" | sudo tee /etc/samba/smb.conf
+          password=$(openssl rand -hex 16)
+          printf '%s\n%s\n' "$password" "$password" | sudo smbpasswd -s -a "$USER"
+          sudo systemctl restart smbd
+          sudo mount -t cifs //localhost/drive "$RUNNER_TEMP/drive" \
+            -o "username=$USER,password=$password,uid=$(id -u),gid=$(id -g),mfsymlinks"
+          findmnt -t cifs
+          TMPDIR="$RUNNER_TEMP/drive" cargo test --locked
+      - name: Test on a Windows share
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\drive | Out-Null
+          $env:TMP = $env:TEMP = '\\localhost\C$\drive'
+          Get-ChildItem $env:TMP
+          cargo test --locked -- --include-ignored
+
   # Looks for keys and passwords in the whole history.
   secrets:
     runs-on: ubuntu-latest
