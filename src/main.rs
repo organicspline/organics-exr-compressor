@@ -136,7 +136,7 @@ fn command_line(args: &Args) -> u8 {
     let print = |text: String, _, _| println!("{text}");
     let never = AtomicBool::new(false);
     let summary = engine::run(&jobs, &findings, &settings, threads, &print, &never);
-    if summary.has_errors() {
+    if summary.has_errors() || !findings.skipped.is_empty() {
         FAILED
     } else {
         0

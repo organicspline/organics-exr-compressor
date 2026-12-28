@@ -212,7 +212,7 @@ impl Findings {
             .map(|p| t!("SKIPPED (symlink or not a regular file): {0}", p.display()));
         let leftovers = self.leftovers.iter().map(|p| {
             t!(
-                "LEFTOVER of an interrupted run, will not be copied: {0}",
+                "LEFTOVER of an interrupted run, left alone: {0}",
                 p.display()
             )
         });
@@ -656,6 +656,8 @@ pub fn check_run(
             "originals are only replaced after a check. --no-verify does not work with --in-place."
         ));
     }
+    std::fs::metadata(source)
+        .map_err(|e| t!("cannot read the source {0}: {1}", source.display(), e))?;
     output.map_or(Ok(()), |o| files::check_output_folder(source, o, recursive))
 }
 
@@ -961,7 +963,7 @@ impl Summary {
             reasons.push(count(self.read_errors, "read error"));
         }
         if skipped > 0 {
-            reasons.push(t!("{0} symlinks or special files left out", skipped));
+            reasons.push(t!("symlinks or special files left out: {0}", skipped));
         }
         if self.failed > 0 {
             reasons.push(t!("{0} failed", count(self.failed, "file")));
@@ -1024,7 +1026,12 @@ pub fn run(
             Ok(Done::Unchanged { reason, overwrote }) => {
                 unchanged.fetch_add(1, Ordering::Relaxed);
                 overwrote_file = overwrote;
-                t!("SKIP   {0}  {1}", file_name(job.source()), reason)
+                // "SKIP" would sound as if the file were missing in the output folder.
+                if matches!(job, Job::Replace(_)) {
+                    t!("SKIP   {0}  {1}", file_name(job.source()), reason)
+                } else {
+                    t!("COPY   {0}  {1}", file_name(job.source()), reason)
+                }
             }
             Err(reason) => {
                 failed.fetch_add(1, Ordering::Relaxed);

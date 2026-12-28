@@ -1,4 +1,4 @@
-<!-- README.md 4a66a17c2e45 -->
+<!-- README.md a8605933b012 -->
 
 <img src="assets/logo.svg" width="96" alt="">
 
@@ -10,7 +10,7 @@ Reescribe secuencias OpenEXR con compresión sin pérdida y comprueba cada archi
 
 ![La ventana con una lista de secuencias, las opciones y el registro](docs/screenshot.png)
 
-Está pensado para renders que se escribieron sin compresión. Hay una ventana y una línea de comandos, y ambas hacen el mismo trabajo.
+Está pensado para renders que se escribieron sin compresión. Hay una ventana y una línea de comandos, y ambas hacen el mismo trabajo. En la ventana solo faltan `--force` y `--sequential`.
 
 | Lo que hace | Lo que no hace |
 |---|---|
@@ -40,6 +40,8 @@ cd organics-exr-compressor
 cargo build --release
 ```
 
+La compilación ocupa unos 700 MB en la carpeta `target`. Después puedes borrarla si guardas el programa en otro sitio.
+
 El programa es entonces `target/release/organics-exr-compressor`, en Windows con `.exe`. Es un solo archivo que puedes poner donde quieras. En Windows, Rust necesita además las herramientas de compilación de C++ de Visual Studio, `rustup` te informa sobre ellas. En Linux, el diálogo de carpetas necesita un escritorio con portales XDG.
 
 Con un agente de programación como Claude Code también puedes abrir el repositorio y pedirle que siga [`skills/setup/SKILL.md`](skills/setup/SKILL.md). Compila el programa contigo y lo prueba con copias de algunos fotogramas.
@@ -52,13 +54,15 @@ Para quitarlo, borra el archivo. No guarda ninguna configuración.
 
 Inicia el programa sin argumentos. La ventana empieza en inglés. El menú de la derecha la cambia a alemán o español hasta que la cierres. Los textos de error de tu sistema y de la biblioteca EXR se quedan como están, y la línea de comandos siempre está en inglés.
 
-1. Elige la carpeta de origen. Sus secuencias aparecen en la lista, con los fotogramas que faltan y los archivos de tamaño inusual.
+1. Elige la carpeta de origen. Sus secuencias aparecen en la lista, con los fotogramas que faltan y los archivos de tamaño inusual. El tamaño de imagen, los canales y la compresión se leen solo del primer fotograma.
 2. Elige una carpeta de salida o marca "Reemplazar los originales (sin carpeta de salida)".
 3. Pulsa "Comprimir" y confirma.
 
 Si cierras la ventana durante una ejecución, primero pregunta y luego termina los archivos en curso.
 
 ### Línea de comandos
+
+Los ejemplos llaman al programa por su nombre. Eso funciona si su carpeta está en tu `PATH`. Si no, escribe la ruta completa, por ejemplo `target/release/organics-exr-compressor`.
 
 ```text
 organics-exr-compressor renders --inspect
@@ -70,17 +74,17 @@ organics-exr-compressor renders --in-place
 | Opción | Significado |
 |---|---|
 | `-o`, `--out FOLDER` | escribir en esta carpeta, con las mismas subcarpetas |
-| `--in-place` | reemplazar los originales |
+| `--in-place` | reemplazar los originales. Empieza de inmediato, sin preguntar |
 | `-z`, `--compression METHOD` | `none`, `rle`, `zips`, `zip` (predeterminado) o `piz` |
 | `-j`, `--jobs N` | archivos a la vez. De forma predeterminada se elige según el número de núcleos y el tamaño de los archivos |
 | `--sequential` | un archivo cada vez, con todos los núcleos trabajando en él |
 | `--force` | reescribir también los archivos que ya usan el método elegido |
-| `--inspect` | mostrar qué hay en el origen y parar |
+| `--inspect` | mostrar qué hay en el origen y parar. Los detalles salen del primer fotograma de cada secuencia |
 | `--no-verify` | omitir la comprobación. No es posible con `--in-place` |
 | `--no-recurse` | ignorar las subcarpetas |
 | `--no-extras` | no copiar los archivos que no son EXR |
 
-Códigos de salida: `0` terminado, `1` falló al menos un archivo o una carpeta, `2` rechazado antes de escribir nada.
+Códigos de salida: `0` terminado, `1` falló al menos un archivo o una carpeta, o una ejecución omitió enlaces simbólicos y archivos especiales, `2` rechazado antes de escribir nada.
 
 En Windows el programa es una aplicación de ventana. La shell no espera a que termine y muestra el prompt demasiado pronto. Usa `start /wait` en cmd o `Start-Process -Wait` en PowerShell si necesitas el código de salida.
 
@@ -107,7 +111,7 @@ Los fotogramas de prueba son fáciles de comprimir. [Qué dice esto sobre los re
 
 La carpeta de salida debería poder sustituir al origen. Los archivos que ya usan el método elegido, los EXR deep, los EXR dañados y todos los demás formatos se copian sin cambios. Los archivos con el mismo nombre en la carpeta de salida se sobrescriben, y el resumen dice cuántos. Lo que no se pudo leer y los enlaces simbólicos que se omitieron aparecen en una lista, y el resumen indica que la salida está incompleta.
 
-El programa se niega a empezar si la carpeta de salida es el origen, está dentro de él o lo contiene. Eso también funciona con enlaces simbólicos, otras grafías y rutas relativas.
+El programa se niega a empezar si la carpeta de salida es el origen, está dentro de él o lo contiene. Con `--no-recurse` y con un solo archivo, solo se rechaza la propia carpeta de origen. Eso también funciona con enlaces simbólicos, otras grafías y rutas relativas.
 
 ## Cómo funciona la comprobación
 
@@ -129,7 +133,7 @@ Si falla un paso, el archivo nuevo se borra, el original se queda y el archivo s
 - **Al reemplazar**, los permisos y la fecha de modificación se conservan donde el sistema lo permite. Las listas de control de acceso, los atributos extendidos como las etiquetas del Finder y, en Windows, el propietario no se conservan.
 - **Enlaces duros:** los otros nombres de un archivo reemplazado siguen apuntando a la versión antigua, sin comprimir. En ese caso no se ahorra espacio.
 - **Los enlaces simbólicos** dentro del origen ni se siguen ni se copian. La propia carpeta de origen puede ser un enlace simbólico.
-- **Tras un cierre inesperado o un corte de luz** pueden quedar archivos que terminan en `.exr-compressor.tmp`. Se reconocen y no se copian. Puedes borrarlos cuando no haya ninguna ejecución activa.
+- **Tras Ctrl+C, un cierre inesperado o un corte de luz** pueden quedar archivos que terminan en `.exr-compressor.tmp`, junto a los originales o en la carpeta de salida. Repite el mismo comando para terminar el trabajo. En el origen se reconocen y no se copian. Puedes borrarlos cuando no haya ninguna ejecución activa.
 - **Sin probar:** unidades de red y archivos deep reales. Las pruebas automáticas se ejecutan en Windows, Linux y macOS, en Windows sin los casos de enlaces simbólicos y archivos ilegibles. La ventana solo se probó en macOS.
 - **Traducciones:** un modelo de IA escribió los README en alemán y en español y los textos de la ventana en estos idiomas. Ningún hablante nativo los ha revisado todavía. Si hay diferencias, prevalece el texto en inglés.
 

@@ -1,4 +1,4 @@
-<!-- README.md 4a66a17c2e45 -->
+<!-- README.md a8605933b012 -->
 
 <img src="assets/logo.svg" width="96" alt="">
 
@@ -10,7 +10,7 @@ Schreibt OpenEXR-Sequenzen mit verlustfreier Kompression neu und prüft jede Dat
 
 ![Das Fenster mit einer Liste von Sequenzen, den Optionen und dem Protokoll](docs/screenshot.png)
 
-Es ist für Renderings gedacht, die ohne Kompression geschrieben wurden. Es gibt ein Fenster und eine Kommandozeile, beide machen dieselbe Arbeit.
+Es ist für Renderings gedacht, die ohne Kompression geschrieben wurden. Es gibt ein Fenster und eine Kommandozeile, beide machen dieselbe Arbeit. Nur `--force` und `--sequential` fehlen im Fenster.
 
 | Das macht es | Das macht es nicht |
 |---|---|
@@ -40,6 +40,8 @@ cd organics-exr-compressor
 cargo build --release
 ```
 
+Der Bau belegt etwa 700 MB im Ordner `target`. Den kannst du danach löschen, wenn du das Programm woanders ablegst.
+
 Das Programm ist dann `target/release/organics-exr-compressor`, unter Windows mit `.exe`. Es ist eine einzelne Datei, die du überall ablegen kannst. Unter Windows braucht Rust außerdem die C++ Build Tools von Visual Studio, `rustup` weist dich darauf hin. Unter Linux braucht der Ordnerdialog einen Desktop mit XDG-Portalen.
 
 Mit einem Coding-Agenten wie Claude Code kannst du auch das Repository öffnen und ihn bitten, [`skills/setup/SKILL.md`](skills/setup/SKILL.md) zu folgen. Er baut das Programm mit dir und probiert es an Kopien von ein paar Frames aus.
@@ -52,13 +54,15 @@ Zum Entfernen löschst du die Datei. Es speichert keine Einstellungen.
 
 Starte das Programm ohne Argumente. Das Fenster startet auf Englisch. Das Menü rechts stellt es auf Deutsch oder Spanisch um, bis du es schließt. Fehlertexte deines Systems und der EXR-Bibliothek bleiben, wie sie sind, und die Kommandozeile ist immer englisch.
 
-1. Wähle den Quellordner. Die Sequenzen darin erscheinen in der Liste, mit fehlenden Frames und Dateien von ungewöhnlicher Größe.
+1. Wähle den Quellordner. Die Sequenzen darin erscheinen in der Liste, mit fehlenden Frames und Dateien von ungewöhnlicher Größe. Bildgröße, Kanäle und Kompression stammen nur aus dem ersten Frame.
 2. Wähle einen Ausgabeordner oder setz das Häkchen bei "Originale ersetzen (kein Ausgabeordner)".
 3. Drück "Komprimieren" und bestätige.
 
 Schließt du das Fenster während eines Durchlaufs, fragt es erst nach und macht dann die aktuellen Dateien fertig.
 
 ### Kommandozeile
+
+Die Beispiele rufen das Programm mit seinem Namen auf. Das geht, wenn sein Ordner in deinem `PATH` steht. Sonst schreibst du den ganzen Pfad, etwa `target/release/organics-exr-compressor`.
 
 ```text
 organics-exr-compressor renders --inspect
@@ -70,17 +74,17 @@ organics-exr-compressor renders --in-place
 | Option | Bedeutung |
 |---|---|
 | `-o`, `--out FOLDER` | in diesen Ordner schreiben, mit denselben Unterordnern |
-| `--in-place` | die Originale ersetzen |
+| `--in-place` | die Originale ersetzen. Startet sofort, ohne Rückfrage |
 | `-z`, `--compression METHOD` | `none`, `rle`, `zips`, `zip` (Standard) oder `piz` |
 | `-j`, `--jobs N` | Dateien gleichzeitig. Standardmäßig nach der Zahl der Kerne und der Größe der Dateien gewählt |
 | `--sequential` | eine Datei nach der anderen, an der alle Kerne arbeiten |
 | `--force` | auch Dateien neu schreiben, die die gewählte Methode schon nutzen |
-| `--inspect` | zeigen, was in der Quelle liegt, und aufhören |
+| `--inspect` | zeigen, was in der Quelle liegt, und aufhören. Einzelheiten stammen aus dem ersten Frame jeder Sequenz |
 | `--no-verify` | die Prüfung überspringen. Mit `--in-place` nicht möglich |
 | `--no-recurse` | Unterordner ignorieren |
 | `--no-extras` | Dateien, die keine EXR sind, nicht kopieren |
 
-Exit-Codes: `0` fertig, `1` mindestens eine Datei oder ein Ordner ist fehlgeschlagen, `2` abgelehnt, bevor etwas geschrieben wurde.
+Exit-Codes: `0` fertig, `1` mindestens eine Datei oder ein Ordner ist fehlgeschlagen, oder ein Durchlauf hat Symlinks und Sonderdateien ausgelassen, `2` abgelehnt, bevor etwas geschrieben wurde.
 
 Unter Windows ist das Programm eine Fensteranwendung. Eine Shell wartet nicht darauf und zeigt die Eingabeaufforderung zu früh. Nimm `start /wait` in cmd oder `Start-Process -Wait` in PowerShell, wenn du den Exit-Code brauchst.
 
@@ -107,7 +111,7 @@ Die Test-Frames sind leicht zu komprimieren. [Was das über echte Renderings sag
 
 Der Ausgabeordner soll die Quelle ersetzen können. Dateien, die die gewählte Methode schon nutzen, Deep EXR, kaputte EXR und alle anderen Formate werden unverändert kopiert. Dateien mit demselben Namen im Ausgabeordner werden überschrieben, und die Zusammenfassung sagt, wie viele es waren. Was sich nicht lesen ließ und welche Symlinks ausgelassen wurden, wird aufgelistet, und die Zusammenfassung nennt die Ausgabe dann unvollständig.
 
-Das Programm startet nicht, wenn der Ausgabeordner die Quelle ist, in ihr liegt oder sie enthält. Das erkennt es auch bei Symlinks, anderen Schreibweisen und relativen Pfaden.
+Das Programm startet nicht, wenn der Ausgabeordner die Quelle ist, in ihr liegt oder sie enthält. Mit `--no-recurse` und bei einer einzelnen Datei wird nur der Quellordner selbst abgelehnt. Das erkennt es auch bei Symlinks, anderen Schreibweisen und relativen Pfaden.
 
 ## Wie die Prüfung funktioniert
 
@@ -129,7 +133,7 @@ Schlägt ein Schritt fehl, wird die neue Datei gelöscht, das Original bleibt, u
 - **Beim Ersetzen** bleiben Zugriffsrechte und Änderungszeit erhalten, wo das System es erlaubt. Zugriffskontrolllisten (ACLs), erweiterte Attribute wie Finder-Tags und unter Windows der Besitzer bleiben nicht erhalten.
 - **Hardlinks:** Die anderen Namen einer ersetzten Datei zeigen weiter auf die alte, unkomprimierte Fassung. Platz wird dann nicht gespart.
 - **Symlinks** in der Quelle werden weder verfolgt noch kopiert. Der Quellordner selbst darf ein Symlink sein.
-- **Nach einem Absturz oder Stromausfall** können Dateien mit der Endung `.exr-compressor.tmp` zurückbleiben. Sie werden erkannt und nicht kopiert. Du kannst sie löschen, wenn kein Durchlauf aktiv ist.
+- **Nach Strg+C, einem Absturz oder Stromausfall** können Dateien mit der Endung `.exr-compressor.tmp` zurückbleiben, neben den Originalen oder im Ausgabeordner. Starte denselben Befehl noch einmal, um die Arbeit abzuschließen. In der Quelle werden sie erkannt und nicht kopiert. Du kannst sie löschen, wenn kein Durchlauf aktiv ist.
 - **Nicht getestet:** Netzlaufwerke und echte Deep-Dateien. Die automatischen Tests laufen unter Windows, Linux und macOS, unter Windows ohne die Fälle für Symlinks und nicht lesbare Dateien. Das Fenster wurde nur unter macOS ausprobiert.
 - **Übersetzungen:** Ein KI-Modell hat die deutsche und die spanische README und die Texte des Fensters in diesen Sprachen geschrieben. Noch kein Muttersprachler hat sie geprüft. Bei Abweichungen gilt der englische Text.
 

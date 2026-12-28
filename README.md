@@ -8,7 +8,7 @@ Rewrites OpenEXR sequences with lossless compression and checks every file bit b
 
 ![The window with a list of sequences, the options and the log](docs/screenshot.png)
 
-It is meant for renders that were written without compression. There is a window and a command line, both do the same work.
+It is meant for renders that were written without compression. There is a window and a command line, both do the same work. Only `--force` and `--sequential` are missing in the window.
 
 | It does | It does not |
 |---|---|
@@ -38,6 +38,8 @@ cd organics-exr-compressor
 cargo build --release
 ```
 
+The build takes about 700 MB in the folder `target`, which you can delete afterwards if you keep the program somewhere else.
+
 The program is then `target/release/organics-exr-compressor`, on Windows with `.exe`. It is a single file that you can put anywhere. On Windows, Rust also needs the C++ build tools of Visual Studio, `rustup` tells you about them. On Linux the folder dialog needs a desktop with XDG portals.
 
 With a coding agent such as Claude Code you can also open the repository and ask it to follow [`skills/setup/SKILL.md`](skills/setup/SKILL.md). It builds the program with you and tries it on copies of a few frames.
@@ -50,13 +52,15 @@ To remove it, delete the file. It stores no settings.
 
 Start the program without arguments. The window starts in English. The menu on the right switches it to German or Spanish until you close it. Error texts of your system and of the EXR library stay as they are, and the command line is always English.
 
-1. Choose the source folder. The sequences in it appear in the list, with missing frames and files of unusual size.
+1. Choose the source folder. The sequences in it appear in the list, with missing frames and files of unusual size. Image size, channels and compression are read from the first frame only.
 2. Choose an output folder, or tick "Replace the originals (no output folder)".
 3. Press "Compress" and confirm.
 
 If you close the window during a run, it asks first and then finishes the current files.
 
 ### Command line
+
+The examples call the program by its name. That works if its folder is in your `PATH`. Otherwise write the full path, such as `target/release/organics-exr-compressor`.
 
 ```text
 organics-exr-compressor renders --inspect
@@ -68,17 +72,17 @@ organics-exr-compressor renders --in-place
 | Option | Meaning |
 |---|---|
 | `-o`, `--out FOLDER` | write to this folder, with the same subfolders |
-| `--in-place` | replace the originals |
+| `--in-place` | replace the originals. Starts at once, without a question |
 | `-z`, `--compression METHOD` | `none`, `rle`, `zips`, `zip` (default) or `piz` |
 | `-j`, `--jobs N` | files at once. By default chosen from the number of cores and the size of the files |
 | `--sequential` | one file at a time, with all cores working on it |
 | `--force` | also rewrite files that already use the chosen method |
-| `--inspect` | show what is in the source and stop |
+| `--inspect` | show what is in the source and stop. Details come from the first frame of each sequence |
 | `--no-verify` | skip the check. Not possible with `--in-place` |
 | `--no-recurse` | ignore subfolders |
 | `--no-extras` | do not copy files that are not EXR |
 
-Exit codes: `0` finished, `1` at least one file or folder failed, `2` refused before anything was written.
+Exit codes: `0` finished, `1` at least one file or folder failed, or symlinks and special files were left out of a run, `2` refused before anything was written.
 
 On Windows the program is a window application. A shell does not wait for it and shows the prompt too early. Use `start /wait` in cmd or `Start-Process -Wait` in PowerShell if you need the exit code.
 
@@ -105,7 +109,7 @@ The test frames are easy to compress. [What this says about real renders](#measu
 
 The output folder should be able to stand in for the source. Files that already use the chosen method, deep EXR, broken EXR and all other formats are copied unchanged. Files with the same name in the output folder are overwritten, and the summary says how many. What could not be read and which symlinks were left out is listed, and the summary calls the output incomplete.
 
-The program refuses to start if the output folder is the source, lies inside it or contains it. That also works through symlinks, other spellings and relative paths.
+The program refuses to start if the output folder is the source, lies inside it or contains it. With `--no-recurse` and for a single file, only the source folder itself is refused. That also works through symlinks, other spellings and relative paths.
 
 ## How the check works
 
@@ -127,7 +131,7 @@ If a step fails, the new file is deleted, the original stays, and the file is re
 - **When replacing**, permissions and modification time are kept where the system allows it. Access control lists, extended attributes such as Finder tags, and on Windows the owner are not.
 - **Hardlinks:** the other names of a replaced file keep pointing to the old, uncompressed version. No space is saved then.
 - **Symlinks** inside the source are neither followed nor copied. The source folder itself may be a symlink.
-- **After a crash or power failure** files ending in `.exr-compressor.tmp` can stay behind. They are recognised and not copied. You can delete them when no run is active.
+- **After Ctrl+C, a crash or a power failure** files ending in `.exr-compressor.tmp` can stay behind, next to the originals or in the output folder. Start the same command again to finish the work. In the source they are recognised and not copied. You can delete them when no run is active.
 - **Not tested:** network drives and real deep files. The automatic tests run on Windows, Linux and macOS, on Windows without the cases for symlinks and unreadable files. The window was tried on macOS only.
 - **Translations:** an AI model wrote the German and Spanish README and the texts of the window in these languages. No native speaker has checked them yet. If they differ, the English text counts.
 

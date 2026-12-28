@@ -189,7 +189,7 @@ const TEXTS: &[(&str, &str, &str)] = &[
     // List of sequences
     ("READ ERROR: {0}", "LESEFEHLER: {0}", "ERROR DE LECTURA: {0}"),
     ("SKIPPED (symlink or not a regular file): {0}", "AUSGELASSEN (Symlink oder keine normale Datei): {0}", "OMITIDO (enlace simbólico o archivo no normal): {0}"),
-    ("LEFTOVER of an interrupted run, will not be copied: {0}", "REST eines unterbrochenen Durchlaufs, wird nicht kopiert: {0}", "RESTO de una ejecución interrumpida, no se copia: {0}"),
+    ("LEFTOVER of an interrupted run, left alone: {0}", "REST eines unterbrochenen Durchlaufs, unangetastet: {0}", "RESTO de una ejecución interrumpida, se deja como está: {0}"),
     ("mixed", "gemischt", "mixta"),
     ("cannot read the first file", "erste Datei nicht lesbar", "no se puede leer el primer archivo"),
     ("DEEP - will not be compressed", "DEEP - wird nicht komprimiert", "DEEP - no se comprime"),
@@ -247,6 +247,7 @@ const TEXTS: &[(&str, &str, &str)] = &[
     // Log. The first word of a line has the same width in every line.
     ("OK     {0}  {1} -> {2}  ({3}%)", "OK      {0}  {1} -> {2}  ({3}%)", "OK     {0}  {1} -> {2}  ({3}%)"),
     ("SKIP   {0}  {1}", "GLEICH  {0}  {1}", "IGUAL  {0}  {1}"),
+    ("COPY   {0}  {1}", "KOPIE   {0}  {1}", "COPIA  {0}  {1}"),
     ("ERROR  {0}  {1}", "FEHLER  {0}  {1}", "ERROR  {0}  {1}"),
     ("(overwrote an existing file)", "(vorhandene Datei überschrieben)", "(sobrescribió un archivo existente)"),
     ("done: {0} compressed, {1} unchanged, {2} failed", "fertig: {0} komprimiert, {1} unverändert, {2} fehlgeschlagen", "terminado: {0} comprimidos, {1} sin cambios, {2} con fallo"),
@@ -254,7 +255,7 @@ const TEXTS: &[(&str, &str, &str)] = &[
     ("before: {0}   after: {1}   saved: {2} ({3}%)", "vorher: {0}   nachher: {1}   gespart: {2} ({3}%)", "antes: {0}   después: {1}   ahorrado: {2} ({3}%)"),
     ("before: {0}   after: {1}   grown by: {2} ({3}%)", "vorher: {0}   nachher: {1}   gewachsen um: {2} ({3}%)", "antes: {0}   después: {1}   aumento: {2} ({3}%)"),
     ("overwrote {0} in the output folder", "im Ausgabeordner überschrieben: {0}", "sobrescrito en la carpeta de salida: {0}"),
-    ("{0} symlinks or special files left out", "Symlinks oder Sonderdateien ausgelassen: {0}", "enlaces simbólicos o archivos especiales omitidos: {0}"),
+    ("symlinks or special files left out: {0}", "Symlinks oder Sonderdateien ausgelassen: {0}", "enlaces simbólicos o archivos especiales omitidos: {0}"),
     ("{0} failed", "{0} fehlgeschlagen", "{0} con fallo"),
     ("cancelled", "abgebrochen", "cancelado"),
     ("WARNING: the output folder is INCOMPLETE: {0}", "WARNUNG: Der Ausgabeordner ist UNVOLLSTÄNDIG: {0}", "AVISO: la carpeta de salida está INCOMPLETA: {0}"),

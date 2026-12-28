@@ -284,9 +284,39 @@ fn reports_skipped_symlinks() {
     let (source, _) = source_with_two_frames(&base);
     std::os::unix::fs::symlink(source.join("a.0001.exr"), source.join("a.0002.exr")).unwrap();
     let (code, text) = run(&[&source, &"-o", &base.join("output")]);
-    assert_eq!(code, 0, "{text}");
+    // A script must not take an output with gaps for a complete one.
+    assert_eq!(code, 1, "{text}");
     assert!(text.contains("a.0002.exr"), "{text}");
     assert!(text.contains("INCOMPLETE"), "{text}");
+}
+
+#[test]
+fn a_copied_file_is_not_called_skipped() {
+    let base = Folder::new("copied");
+    let (source, _) = source_with_two_frames(&base);
+    fs::write(source.join("note.txt"), b"note").unwrap();
+    let (code, text) = run(&[&source, &"-o", &base.join("output")]);
+    assert_eq!(code, 0, "{text}");
+    assert!(text.contains("COPY   note.txt"), "{text}");
+    assert!(text.contains("COPY   b.0001.exr"), "{text}");
+    assert!(!text.contains("SKIP"), "{text}");
+}
+
+#[test]
+fn a_missing_source_is_refused_in_every_mode() {
+    let base = Folder::new("missing");
+    let source = base.join("nope");
+    let output = base.join("output");
+    let modes: [&[&dyn AsRef<std::ffi::OsStr>]; 3] = [
+        &[&source, &"-o", &output],
+        &[&source, &"--in-place"],
+        &[&source, &"--inspect"],
+    ];
+    for mode in modes {
+        let (code, text) = run(mode);
+        assert_eq!(code, 2, "{text}");
+        assert!(text.contains("cannot read the source"), "{text}");
+    }
 }
 
 #[test]
