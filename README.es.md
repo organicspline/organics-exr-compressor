@@ -1,4 +1,4 @@
-<!-- README.md 9ae09d494b53 -->
+<!-- README.md 4a66a17c2e45 -->
 
 <img src="assets/logo.svg" width="96" alt="">
 
@@ -50,11 +50,11 @@ Para quitarlo, borra el archivo. No guarda ninguna configuración.
 
 ### Ventana
 
-Inicia el programa sin argumentos.
+Inicia el programa sin argumentos. La ventana empieza en inglés. El menú de la derecha la cambia a alemán o español hasta que la cierres. Los textos de error de tu sistema y de la biblioteca EXR se quedan como están, y la línea de comandos siempre está en inglés.
 
 1. Elige la carpeta de origen. Sus secuencias aparecen en la lista, con los fotogramas que faltan y los archivos de tamaño inusual.
-2. Elige una carpeta de salida o marca "Replace the originals (no output folder)", es decir, reemplazar los originales, sin carpeta de salida.
-3. Pulsa "Compress" (comprimir) y confirma.
+2. Elige una carpeta de salida o marca "Reemplazar los originales (sin carpeta de salida)".
+3. Pulsa "Comprimir" y confirma.
 
 Si cierras la ventana durante una ejecución, primero pregunta y luego termina los archivos en curso.
 
@@ -131,7 +131,7 @@ Si falla un paso, el archivo nuevo se borra, el original se queda y el archivo s
 - **Los enlaces simbólicos** dentro del origen ni se siguen ni se copian. La propia carpeta de origen puede ser un enlace simbólico.
 - **Tras un cierre inesperado o un corte de luz** pueden quedar archivos que terminan en `.exr-compressor.tmp`. Se reconocen y no se copian. Puedes borrarlos cuando no haya ninguna ejecución activa.
 - **Sin probar:** unidades de red y archivos deep reales. Las pruebas automáticas se ejecutan en Windows, Linux y macOS, en Windows sin los casos de enlaces simbólicos y archivos ilegibles. La ventana solo se probó en macOS.
-- **Traducciones:** un modelo de IA escribió los README en alemán y en español. Ningún hablante nativo los ha revisado todavía. Si hay diferencias, prevalece el texto en inglés.
+- **Traducciones:** un modelo de IA escribió los README en alemán y en español y los textos de la ventana en estos idiomas. Ningún hablante nativo los ha revisado todavía. Si hay diferencias, prevalece el texto en inglés.
 
 ## Mediciones
 

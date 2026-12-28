@@ -1,4 +1,4 @@
-<!-- README.md 9ae09d494b53 -->
+<!-- README.md 4a66a17c2e45 -->
 
 <img src="assets/logo.svg" width="96" alt="">
 
@@ -50,11 +50,11 @@ Zum Entfernen löschst du die Datei. Es speichert keine Einstellungen.
 
 ### Fenster
 
-Starte das Programm ohne Argumente.
+Starte das Programm ohne Argumente. Das Fenster startet auf Englisch. Das Menü rechts stellt es auf Deutsch oder Spanisch um, bis du es schließt. Fehlertexte deines Systems und der EXR-Bibliothek bleiben, wie sie sind, und die Kommandozeile ist immer englisch.
 
 1. Wähle den Quellordner. Die Sequenzen darin erscheinen in der Liste, mit fehlenden Frames und Dateien von ungewöhnlicher Größe.
-2. Wähle einen Ausgabeordner oder setz das Häkchen bei "Replace the originals (no output folder)", also Originale ersetzen, kein Ausgabeordner.
-3. Drück "Compress" (Komprimieren) und bestätige.
+2. Wähle einen Ausgabeordner oder setz das Häkchen bei "Originale ersetzen (kein Ausgabeordner)".
+3. Drück "Komprimieren" und bestätige.
 
 Schließt du das Fenster während eines Durchlaufs, fragt es erst nach und macht dann die aktuellen Dateien fertig.
 
@@ -131,7 +131,7 @@ Schlägt ein Schritt fehl, wird die neue Datei gelöscht, das Original bleibt, u
 - **Symlinks** in der Quelle werden weder verfolgt noch kopiert. Der Quellordner selbst darf ein Symlink sein.
 - **Nach einem Absturz oder Stromausfall** können Dateien mit der Endung `.exr-compressor.tmp` zurückbleiben. Sie werden erkannt und nicht kopiert. Du kannst sie löschen, wenn kein Durchlauf aktiv ist.
 - **Nicht getestet:** Netzlaufwerke und echte Deep-Dateien. Die automatischen Tests laufen unter Windows, Linux und macOS, unter Windows ohne die Fälle für Symlinks und nicht lesbare Dateien. Das Fenster wurde nur unter macOS ausprobiert.
-- **Übersetzungen:** Ein KI-Modell hat die deutsche und die spanische README geschrieben. Beide hat noch kein Muttersprachler geprüft. Bei Abweichungen gilt der englische Text.
+- **Übersetzungen:** Ein KI-Modell hat die deutsche und die spanische README und die Texte des Fensters in diesen Sprachen geschrieben. Noch kein Muttersprachler hat sie geprüft. Bei Abweichungen gilt der englische Text.
 
 ## Messwerte
 

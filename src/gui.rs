@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use eframe::egui;
 
 use crate::engine::{self, count, duration_text, size_text};
+use crate::language::{self, t, Language};
 
 enum Message {
     Line(String, usize, usize),
@@ -79,7 +80,7 @@ impl Default for App {
             info: Vec::new(),
             log: Vec::new(),
             progress: (0, 0),
-            status: "Choose a source folder.".into(),
+            status: t!("Choose a source folder."),
             running: false,
             started: Instant::now(),
             cancel: Default::default(),
@@ -118,7 +119,7 @@ impl App {
         self.files.clear();
         self.info.clear();
         if !self.loaded.is_dir() {
-            self.status = format!("This is not a folder: {}", self.loaded.display());
+            self.status = t!("This is not a folder: {0}", self.loaded.display());
             return;
         }
         self.on_network = engine::is_network_path(&self.loaded);
@@ -126,13 +127,13 @@ impl App {
         self.files = self.findings.exr_files();
         self.info = self.findings.notes();
         if self.files.is_empty() {
-            self.status = "No EXR files found in this folder.".into();
+            self.status = t!("No EXR files found in this folder.");
             return;
         }
         if self.auto_threads {
             self.threads = engine::recommended_jobs(&self.files);
         }
-        self.status = format!("Ready: {}.", self.totals());
+        self.status = t!("Ready: {0}.", self.totals());
     }
 
     fn totals(&self) -> String {
@@ -152,13 +153,13 @@ impl App {
             self.load_source();
         }
         if self.files.is_empty() {
-            self.dialog = Dialog::Notice("Choose a source folder with EXR files first.".into());
+            self.dialog = Dialog::Notice(t!("Choose a source folder with EXR files first."));
             return;
         }
         if !self.in_place && self.output.trim().is_empty() {
-            self.dialog = Dialog::Notice(
-                "No output folder chosen.\n\nChoose one, or tick \"Replace the originals\".".into(),
-            );
+            self.dialog = Dialog::Notice(t!(
+                "No output folder chosen.\n\nChoose one, or tick \"Replace the originals\"."
+            ));
             return;
         }
         let output = self.output_folder();
@@ -170,58 +171,60 @@ impl App {
             &self.settings(),
         ) {
             Ok(()) => Dialog::Confirm(self.confirmation(output)),
-            Err(reason) => Dialog::Notice(format!("This does not work: {reason}")),
+            Err(reason) => Dialog::Notice(t!("This does not work: {0}", reason)),
         };
     }
 
     fn confirmation(&self, output: Option<PathBuf>) -> Vec<String> {
         let mut text = vec![
             self.totals(),
-            format!("Method: {}, lossless", self.compression),
+            t!("Method: {0}, lossless", self.compression),
             String::new(),
         ];
         match &output {
             None => {
-                text.push("The originals in this folder will be REPLACED:".into());
+                text.push(t!("The originals in this folder will be REPLACED:"));
                 text.push(self.loaded.display().to_string());
-                text.push("Each file only after its check passed. Keep a backup.".into());
+                text.push(t!("Each file only after its check passed. Keep a backup."));
             }
             Some(folder) => {
-                text.push("Output folder:".into());
+                text.push(t!("Output folder:"));
                 text.push(folder.display().to_string());
                 if std::fs::read_dir(folder).is_ok_and(|mut d| d.next().is_some()) {
-                    text.push(
-                        "It is not empty. Files with the same name will be OVERWRITTEN.".into(),
-                    );
+                    text.push(t!(
+                        "It is not empty. Files with the same name will be OVERWRITTEN."
+                    ));
                 }
                 if self.skips_check() {
-                    text.push(
-                        "The output will NOT be checked. The originals stay as they are.".into(),
-                    );
+                    text.push(t!(
+                        "The output will NOT be checked. The originals stay as they are."
+                    ));
                 }
             }
         }
         let extras = self.findings.extras.len();
         if extras > 0 {
             text.push(String::new());
-            text.push(format!(
-                "{} ({}) {}",
-                count(extras, "other file"),
-                size_text(self.findings.extra_bytes()),
-                if self.in_place {
-                    "will be left alone."
-                } else if self.copy_extras {
-                    "will be copied unchanged."
-                } else {
-                    "will NOT be copied. The output folder will have gaps there."
-                }
-            ));
+            let files = count(extras, "other file");
+            let size = size_text(self.findings.extra_bytes());
+            text.push(if self.in_place {
+                t!("{0} ({1}) will be left alone.", files, size)
+            } else if self.copy_extras {
+                t!("{0} ({1}) will be copied unchanged.", files, size)
+            } else {
+                t!(
+                    "{0} ({1}) will NOT be copied. The output folder will have gaps there.",
+                    files,
+                    size
+                )
+            });
         }
         let left_out = self.findings.read_errors.len() + self.findings.skipped.len();
         if left_out > 0 {
             text.push(String::new());
-            text.push(format!(
-                "WARNING: {left_out} entries of the source are left out, see the list."
+            text.push(t!(
+                "WARNING: {0} entries of the source are left out, see the list.",
+                left_out
             ));
         }
         text
@@ -241,13 +244,13 @@ impl App {
         self.log = vec![
             format!("{} -> {}", count(jobs.len(), "file"), settings.compression),
             match &output {
-                None => "Replacing the originals".into(),
-                Some(folder) => format!("Output folder: {}", folder.display()),
+                None => t!("Replacing the originals"),
+                Some(folder) => t!("Output folder: {0}", folder.display()),
             },
             if settings.no_verify {
-                "Check: OFF".into()
+                t!("Check: OFF")
             } else {
-                "Check: every file is read again and compared".into()
+                t!("Check: every file is read again and compared")
             },
             "-".repeat(60),
         ];
@@ -255,7 +258,7 @@ impl App {
         self.started = Instant::now();
         self.running = true;
         self.cancel = Default::default();
-        self.status = "Working ...".into();
+        self.status = t!("Working ...");
 
         let (sender, receiver) = channel();
         self.messages = Some(receiver);
@@ -275,18 +278,18 @@ impl App {
 
     fn cancel_run(&mut self) {
         self.cancel.store(true, Ordering::Relaxed);
-        self.status = "Cancelling, finishing the current files ...".into();
+        self.status = t!("Cancelling, finishing the current files ...");
     }
 
     fn progress_text(&self) -> String {
         let (done, total) = self.progress;
-        let mut text = format!("{done} of {total}");
+        let mut text = t!("{0} of {1}", done, total);
         if done > 0 {
             let elapsed = self.started.elapsed().as_secs_f64();
-            text.push_str(&format!("   {} elapsed", duration_text(elapsed)));
+            text.push_str(&format!("   {}", t!("{0} elapsed", duration_text(elapsed))));
             if done < total {
                 let left = elapsed / done as f64 * (total - done) as f64;
-                text.push_str(&format!("   about {} left", duration_text(left)));
+                text.push_str(&format!("   {}", t!("about {0} left", duration_text(left))));
             }
         }
         text
@@ -310,7 +313,7 @@ impl App {
                 Err(TryRecvError::Disconnected) => {
                     // Ended without a summary. The window must not wait forever.
                     self.running = false;
-                    self.status = "The run stopped unexpectedly.".into();
+                    self.status = t!("The run stopped unexpectedly.");
                     return;
                 }
             }
@@ -324,15 +327,16 @@ impl App {
         self.load_source();
         let time = duration_text(s.seconds);
         self.status = if s.cancelled {
-            format!("Cancelled after {time}.")
+            t!("Cancelled after {0}.", time)
         } else if s.has_errors() {
-            format!(
-                "Finished in {time}, but {} failed and there were {}.",
+            t!(
+                "Finished in {0}, but {1} failed and there were {2}.",
+                time,
                 count(s.failed, "file"),
                 count(s.read_errors, "read error")
             )
         } else {
-            format!("Finished in {time}, {}.", s.throughput())
+            t!("Finished in {0}, {1}.", time, s.throughput())
         };
     }
 
@@ -382,16 +386,21 @@ impl App {
     fn draw_dialog(&mut self, ctx: &egui::Context) {
         let (title, lines, yes, no) = match &self.dialog {
             Dialog::None => return,
-            Dialog::Confirm(text) => ("Start now?", text.clone(), Some("Start"), "Go back"),
-            Dialog::Notice(text) => ("Please check", vec![text.clone()], None, "OK"),
+            Dialog::Confirm(text) => (
+                t!("Start now?"),
+                text.clone(),
+                Some(t!("Start")),
+                t!("Go back"),
+            ),
+            Dialog::Notice(text) => (t!("Please check"), vec![text.clone()], None, t!("OK")),
             Dialog::Close => (
-                "Files are still being processed",
+                t!("Files are still being processed"),
                 vec![
-                    "The current files will be finished, the others stay as they are.".into(),
-                    "Then the window closes.".into(),
+                    t!("The current files will be finished, the others stay as they are."),
+                    t!("Then the window closes."),
                 ],
-                Some("Stop and close"),
-                "Keep working",
+                Some(t!("Stop and close")),
+                t!("Keep working"),
             ),
         };
         let (mut accepted, mut dismissed) = (false, false);
@@ -431,13 +440,13 @@ impl App {
         ui.horizontal(|ui| {
             let ready = unlocked && !self.source.trim().is_empty();
             if ui
-                .add_enabled(ready, egui::Button::new("Compress"))
+                .add_enabled(ready, egui::Button::new(t!("Compress")))
                 .clicked()
             {
                 self.prepare_run();
             }
             if ui
-                .add_enabled(self.running, egui::Button::new("Cancel"))
+                .add_enabled(self.running, egui::Button::new(t!("Cancel")))
                 .clicked()
             {
                 self.cancel_run();
@@ -449,10 +458,10 @@ impl App {
 
     fn draw_options(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.label("Source folder  ");
+            row_label(ui, t!("Source folder"));
             // Buttons are placed from the right, the text field takes the rest.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Reload").clicked() {
+                if ui.button(t!("Reload")).clicked() {
                     self.load_source();
                 }
                 if folder_field(ui, &mut self.source) {
@@ -461,7 +470,7 @@ impl App {
             });
         });
         ui.horizontal(|ui| {
-            ui.label("Output folder  ");
+            row_label(ui, t!("Output folder"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_enabled_ui(!self.in_place, |ui| folder_field(ui, &mut self.output));
             });
@@ -469,16 +478,16 @@ impl App {
         ui.horizontal(|ui| {
             ui.checkbox(
                 &mut self.in_place,
-                "Replace the originals (no output folder)",
+                t!("Replace the originals (no output folder)"),
             );
             ui.add_space(16.0);
             ui.add_enabled_ui(!self.in_place, |ui| {
-                ui.checkbox(&mut self.skip_check, "Do not check the output");
+                ui.checkbox(&mut self.skip_check, t!("Do not check the output"));
             });
         });
         ui.horizontal(|ui| {
             if ui
-                .checkbox(&mut self.recursive, "Include subfolders")
+                .checkbox(&mut self.recursive, t!("Include subfolders"))
                 .changed()
                 && !self.source.is_empty()
             {
@@ -486,17 +495,16 @@ impl App {
             }
             ui.add_space(16.0);
             ui.add_enabled_ui(!self.in_place, |ui| {
-                ui.checkbox(&mut self.copy_extras, "Copy other files too")
+                ui.checkbox(&mut self.copy_extras, t!("Copy other files too"))
                     .on_hover_text(
-                        "Copies PNG, MOV, JSON and everything else unchanged. Without them \
-                     the output folder has gaps.",
+                        t!("Copies PNG, MOV, JSON and everything else unchanged. Without them the output folder has gaps."),
                     );
             });
         });
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             let label = |name: &str| format!("{name} - {}", engine::method_description(name));
-            ui.label("Method");
+            ui.label(t!("Method"));
             egui::ComboBox::from_id_salt("method")
                 .selected_text(label(&self.compression))
                 .width(360.0)
@@ -505,8 +513,8 @@ impl App {
                         ui.selectable_value(&mut self.compression, name.to_string(), label(name));
                     }
                 });
-            ui.label("Files at once");
-            if ui.checkbox(&mut self.auto_threads, "automatic").changed()
+            ui.label(t!("Files at once"));
+            if ui.checkbox(&mut self.auto_threads, t!("automatic")).changed()
                 && self.auto_threads
                 && !self.files.is_empty()
             {
@@ -517,24 +525,56 @@ impl App {
                 egui::DragValue::new(&mut self.threads).range(1..=64),
             );
             if self.on_network {
-                ui.label("network drive").on_hover_text(
-                    "The connection usually sets the pace here. If a run is slow, try \
-                     another number of files at once.",
+                ui.label(t!("network drive")).on_hover_text(
+                    t!("The connection usually sets the pace here. If a run is slow, try another number of files at once."),
                 );
             }
         });
         let (color, text) = if self.skips_check() {
             (
                 egui::Color32::from_rgb(200, 90, 20),
-                "Lossless. The output will NOT be checked.",
+                t!("Lossless. The output will NOT be checked."),
             )
         } else {
             (
                 egui::Color32::from_rgb(60, 150, 60),
-                "Lossless. Every file is read again and compared with the original.",
+                t!("Lossless. Every file is read again and compared with the original."),
             )
         };
-        ui.colored_label(color, text);
+        ui.horizontal(|ui| {
+            ui.colored_label(color, text);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.draw_language(ui);
+            });
+        });
+    }
+
+    fn draw_language(&mut self, ui: &mut egui::Ui) {
+        let before = language::get();
+        let mut chosen = before;
+        egui::ComboBox::from_id_salt("language")
+            .selected_text(before.name())
+            .show_ui(ui, |ui| {
+                for language in Language::ALL {
+                    ui.selectable_value(&mut chosen, language, language.name());
+                }
+            })
+            .response
+            .on_hover_text(t!("Language"));
+        if chosen != before {
+            self.set_language(chosen);
+        }
+    }
+
+    /// The list and the status hold finished text, so they are made again. The log stays
+    /// in the language it was written in.
+    fn set_language(&mut self, language: Language) {
+        language::set(language);
+        if self.source.trim().is_empty() {
+            self.status = t!("Choose a source folder.");
+        } else {
+            self.load_source();
+        }
     }
 
     fn draw_lists(&mut self, ui: &mut egui::Ui) {
@@ -542,7 +582,7 @@ impl App {
         let height = ui.available_height();
         let share = if self.log.is_empty() { 0.82 } else { 0.55 };
 
-        ui.label("Sequences");
+        ui.label(t!("Sequences"));
         let background = ui.visuals().extreme_bg_color;
         egui::Frame::NONE
             .fill(background)
@@ -555,7 +595,7 @@ impl App {
                     .show(ui, |ui| self.draw_sequences(ui));
             });
         ui.separator();
-        ui.label("Log");
+        ui.label(t!("Log"));
         egui::ScrollArea::both()
             .id_salt("log")
             .max_height((height * (1.0 - share) - 30.0).max(60.0))
@@ -591,8 +631,8 @@ impl App {
         }
         let extras = &self.findings.extras;
         if !extras.is_empty() {
-            let title = format!(
-                "{}, not compressed: {}",
+            let title = t!(
+                "{0}, not compressed: {1}",
                 count(extras.len(), "other file"),
                 size_text(self.findings.extra_bytes())
             );
@@ -607,10 +647,20 @@ impl App {
     }
 }
 
+/// A label with the same width in both rows, so that the text fields line up.
+fn row_label(ui: &mut egui::Ui, text: String) {
+    let size = egui::vec2(125.0, ui.spacing().interact_size.y);
+    let layout = egui::Layout::left_to_right(egui::Align::Center);
+    ui.allocate_ui_with_layout(size, layout, |ui| {
+        ui.set_min_width(size.x);
+        ui.label(text);
+    });
+}
+
 /// A button for the folder dialog and a text field. Returns true after a choice.
 fn folder_field(ui: &mut egui::Ui, text: &mut String) -> bool {
     let mut chosen = false;
-    if ui.button("Browse ...").clicked() {
+    if ui.button(t!("Browse ...")).clicked() {
         if let Some(folder) = rfd::FileDialog::new().pick_folder() {
             *text = folder.display().to_string();
             chosen = true;
@@ -680,13 +730,35 @@ fn system_fonts() -> egui::FontDefinitions {
     fonts
 }
 
+fn set_style(ctx: &egui::Context) {
+    ctx.set_fonts(system_fonts());
+    ctx.all_styles_mut(|style| {
+        use egui::{FontFamily::Monospace, FontFamily::Proportional, FontId, TextStyle};
+        style.text_styles = [
+            (TextStyle::Heading, FontId::new(19.0, Proportional)),
+            (TextStyle::Body, FontId::new(15.0, Proportional)),
+            (TextStyle::Button, FontId::new(15.0, Proportional)),
+            (TextStyle::Small, FontId::new(12.0, Proportional)),
+            // A little smaller, so that a sequence fits into one line.
+            (TextStyle::Monospace, FontId::new(13.0, Monospace)),
+        ]
+        .into();
+        style.spacing.item_spacing = egui::vec2(8.0, 6.0);
+        style.spacing.button_padding = egui::vec2(12.0, 6.0);
+        style.spacing.interact_size.y = 26.0;
+    });
+}
+
+/// Smallest size of the window. The options fit into this width in every language.
+const SMALLEST: [f32; 2] = [880.0, 600.0];
+
 pub fn start() -> eframe::Result<()> {
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png"))
         .expect("the embedded icon is a valid PNG");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1080.0, 820.0])
-            .with_min_inner_size([760.0, 600.0])
+            .with_min_inner_size(SMALLEST)
             .with_icon(icon),
         ..Default::default()
     };
@@ -694,22 +766,7 @@ pub fn start() -> eframe::Result<()> {
         "Organics EXR Compressor",
         options,
         Box::new(|cc| {
-            cc.egui_ctx.set_fonts(system_fonts());
-            cc.egui_ctx.all_styles_mut(|style| {
-                use egui::{FontFamily::Monospace, FontFamily::Proportional, FontId, TextStyle};
-                style.text_styles = [
-                    (TextStyle::Heading, FontId::new(19.0, Proportional)),
-                    (TextStyle::Body, FontId::new(15.0, Proportional)),
-                    (TextStyle::Button, FontId::new(15.0, Proportional)),
-                    (TextStyle::Small, FontId::new(12.0, Proportional)),
-                    // A little smaller, so that a sequence fits into one line.
-                    (TextStyle::Monospace, FontId::new(13.0, Monospace)),
-                ]
-                .into();
-                style.spacing.item_spacing = egui::vec2(8.0, 6.0);
-                style.spacing.button_padding = egui::vec2(12.0, 6.0);
-                style.spacing.interact_size.y = 26.0;
-            });
+            set_style(&cc.egui_ctx);
             Ok(Box::new(App::default()))
         }),
     )
@@ -809,5 +866,119 @@ mod tests {
         };
         frame(&mut app, &ctx, false);
         frame(&mut app, &ctx, false);
+    }
+
+    /// Every text in the window, together with the place it takes up. Loading the system
+    /// fonts takes a while, so a test keeps one context.
+    fn texts(
+        ctx: &egui::Context,
+        app: &mut App,
+        language: Language,
+        width: f32,
+    ) -> Vec<(String, egui::Rect)> {
+        fn collect(shape: &egui::Shape, texts: &mut Vec<(String, egui::Rect)>) {
+            match shape {
+                egui::Shape::Text(t) => {
+                    texts.push((t.galley.text().to_string(), t.visual_bounding_rect()));
+                }
+                egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| collect(s, texts)),
+                _ => {}
+            }
+        }
+        language::set(language);
+        let size = egui::vec2(width, 2000.0);
+        let mut found = Vec::new();
+        // A dialog needs a first frame to measure itself.
+        for _ in 0..3 {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| app.draw(ui));
+            output.textures_delta.clear();
+            found.clear();
+            output
+                .shapes
+                .iter()
+                .for_each(|s| collect(&s.shape, &mut found));
+        }
+        language::set(Language::English);
+        found
+    }
+
+    #[test]
+    fn no_text_of_the_window_stays_english() {
+        let ctx = egui::Context::default();
+        set_style(&ctx);
+        // Network note, both states of the check, and all dialogs.
+        let app = |dialog: Dialog, skip_check: bool| App {
+            status: String::new(),
+            on_network: true,
+            skip_check,
+            dialog,
+            ..Default::default()
+        };
+        for make in [
+            || Dialog::None,
+            || Dialog::Close,
+            || Dialog::Confirm(Vec::new()),
+            || Dialog::Notice(String::new()),
+        ] {
+            for skip in [false, true] {
+                let english = texts(&ctx, &mut app(make(), skip), Language::English, 1080.0);
+                assert!(english.iter().any(|(t, _)| t == "Source folder"));
+                for language in [Language::German, Language::Spanish] {
+                    let other = texts(&ctx, &mut app(make(), skip), language, 1080.0);
+                    assert_eq!(english.len(), other.len());
+                    for (text, _) in &other {
+                        // The percentage, the number of files at once, and a word that
+                        // is the same in German.
+                        let same = ["", "0%", "4", "OK"].contains(&text.as_str());
+                        assert!(
+                            same || !english.iter().any(|(e, _)| e == text),
+                            "{language:?}: {text}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn changing_the_language_translates_the_status() {
+        let mut app = App::default();
+        assert_eq!(app.status, "Choose a source folder.");
+        app.set_language(Language::German);
+        assert_eq!(app.status, "Wähle einen Quellordner.");
+        app.source = "/this/does/not/exist".into();
+        app.set_language(Language::Spanish);
+        assert_eq!(app.status, "Esto no es una carpeta: /this/does/not/exist");
+        app.set_language(Language::English);
+    }
+
+    #[test]
+    fn texts_do_not_overlap_in_the_smallest_window() {
+        let ctx = egui::Context::default();
+        set_style(&ctx);
+        for language in Language::ALL {
+            for skip_check in [false, true] {
+                let mut app = App {
+                    on_network: true,
+                    skip_check,
+                    ..Default::default()
+                };
+                let mut texts = texts(&ctx, &mut app, language, SMALLEST[0]);
+                // The empty text fields.
+                texts.retain(|(text, _)| !text.is_empty());
+                for (i, (a, place)) in texts.iter().enumerate() {
+                    assert!(place.right() <= SMALLEST[0], "{language:?}, cut off: {a}");
+                    for (b, other) in &texts[i + 1..] {
+                        let shared = place.intersect(*other);
+                        let overlap = shared.width() > 1.0 && shared.height() > 1.0;
+                        assert!(!overlap, "{language:?}: {a} / {b}");
+                    }
+                }
+            }
+        }
     }
 }

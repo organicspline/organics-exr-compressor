@@ -48,7 +48,7 @@ To remove it, delete the file. It stores no settings.
 
 ### Window
 
-Start the program without arguments.
+Start the program without arguments. The window starts in English. The menu on the right switches it to German or Spanish until you close it. Error texts of your system and of the EXR library stay as they are, and the command line is always English.
 
 1. Choose the source folder. The sequences in it appear in the list, with missing frames and files of unusual size.
 2. Choose an output folder, or tick "Replace the originals (no output folder)".
@@ -129,7 +129,7 @@ If a step fails, the new file is deleted, the original stays, and the file is re
 - **Symlinks** inside the source are neither followed nor copied. The source folder itself may be a symlink.
 - **After a crash or power failure** files ending in `.exr-compressor.tmp` can stay behind. They are recognised and not copied. You can delete them when no run is active.
 - **Not tested:** network drives and real deep files. The automatic tests run on Windows, Linux and macOS, on Windows without the cases for symlinks and unreadable files. The window was tried on macOS only.
-- **Translations:** an AI model wrote the German and Spanish README. No native speaker has checked them yet. If they differ, the English text counts.
+- **Translations:** an AI model wrote the German and Spanish README and the texts of the window in these languages. No native speaker has checked them yet. If they differ, the English text counts.
 
 ## Measurements
 

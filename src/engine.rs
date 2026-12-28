@@ -21,7 +21,8 @@ use rayon::prelude::*;
 use walkdir::WalkDir;
 
 use crate::files::{self, SourceState, TempFile};
-use crate::{header_bytes, sequence};
+use crate::language::t;
+use crate::{header_bytes, language, sequence};
 
 /// Failures are plain sentences for the user.
 type Outcome<T> = std::result::Result<T, String>;
@@ -35,14 +36,14 @@ type Outcome<T> = std::result::Result<T, String>;
 /// Guessing from channel names would miss some of them.
 pub const METHODS: [&str; 5] = ["none", "rle", "zips", "zip", "piz"];
 
-pub fn method_description(name: &str) -> &'static str {
+pub fn method_description(name: &str) -> String {
     match name {
-        "none" => "no compression",
-        "rle" => "run-length encoding, weak, very fast",
-        "zips" => "zip, one line at a time",
-        "zip" => "zip, 16 lines at a time, the usual choice for renders",
-        "piz" => "wavelet, often good for grainy images",
-        _ => "",
+        "none" => t!("no compression"),
+        "rle" => t!("run-length encoding, weak, very fast"),
+        "zips" => t!("zip, one line at a time"),
+        "zip" => t!("zip, 16 lines at a time, the usual choice for renders"),
+        "piz" => t!("wavelet, often good for grainy images"),
+        _ => String::new(),
     }
 }
 
@@ -107,9 +108,10 @@ pub fn size_text(bytes: u64) -> String {
     format!("{value:.1} {unit}")
 }
 
-/// "1 file", "2 files".
+/// "1 file", "2 files", in the language of the window.
 pub fn count(n: usize, word: &str) -> String {
-    format!("{n} {word}{}", if n == 1 { "" } else { "s" })
+    let plural = if n == 1 { "" } else { "s" };
+    language::fill(&format!("{{0}} {word}{plural}"), &[&n])
 }
 
 fn file_name(path: &Path) -> String {
@@ -203,14 +205,14 @@ impl Findings {
 
     /// Everything the run will leave out, one line each.
     pub fn notes(&self) -> Vec<String> {
-        let errors = self.read_errors.iter().map(|e| format!("READ ERROR: {e}"));
+        let errors = self.read_errors.iter().map(|e| t!("READ ERROR: {0}", e));
         let skipped = self
             .skipped
             .iter()
-            .map(|p| format!("SKIPPED (symlink or not a regular file): {}", p.display()));
+            .map(|p| t!("SKIPPED (symlink or not a regular file): {0}", p.display()));
         let leftovers = self.leftovers.iter().map(|p| {
-            format!(
-                "LEFTOVER of an interrupted run, will not be copied: {}",
+            t!(
+                "LEFTOVER of an interrupted run, will not be copied: {0}",
                 p.display()
             )
         });
@@ -358,7 +360,7 @@ pub fn read_header(path: &Path) -> HeaderInfo {
         height: first.layer_size.height(),
         depth: match depths.len() {
             1 => depths.into_iter().collect(),
-            _ => "mixed".to_string(),
+            _ => t!("mixed"),
         },
         channels: meta.headers.iter().map(|h| h.channels.list.len()).sum(),
         compression: method_name(first.compression).to_string(),
@@ -374,22 +376,22 @@ pub fn describe(path: &Path) -> Vec<String> {
     let meta = match MetaData::read_from_file(path, false) {
         Ok(meta) => meta,
         Err(e) => {
-            lines.push(format!("cannot read the file: {e}"));
+            lines.push(t!("cannot read the file: {0}", e));
             return lines;
         }
     };
 
-    lines.push(format!("parts: {}", meta.headers.len()));
+    lines.push(t!("parts: {0}", meta.headers.len()));
     for (i, h) in meta.headers.iter().enumerate() {
         let name = h.own_attributes.layer_name.as_ref().map(|t| t.to_string());
         lines.push(String::new());
         lines.push(format!(
-            "[{i}] {}  {}x{}   compression: {}   channels: {}{}",
-            name.unwrap_or_else(|| "(no name)".into()),
+            "[{i}] {}  {}x{}   {}   {}{}",
+            name.unwrap_or_else(|| t!("(no name)")),
             h.layer_size.width(),
             h.layer_size.height(),
-            method_name(h.compression),
-            h.channels.list.len(),
+            t!("compression: {0}", method_name(h.compression)),
+            t!("channels: {0}", h.channels.list.len()),
             if h.deep { "   DEEP" } else { "" }
         ));
         for depth in ["half", "float", "uint"] {
@@ -416,7 +418,10 @@ pub fn describe(path: &Path) -> Vec<String> {
             .collect();
         if !extra.is_empty() {
             extra.sort();
-            lines.push(format!("   more attributes: {}", extra.join(", ")));
+            lines.push(format!(
+                "   {}",
+                t!("more attributes: {0}", extra.join(", "))
+            ));
         }
     }
     lines
@@ -436,9 +441,9 @@ pub fn sequence_line(s: &Sequence) -> String {
     };
     let h = &s.header;
     let content = if !h.readable {
-        "cannot read the first file".to_string()
+        t!("cannot read the first file")
     } else if h.deep {
-        "DEEP - will not be compressed".to_string()
+        t!("DEEP - will not be compressed")
     } else {
         format!(
             "{}x{}  {:<5} {:>11}  {:<5}",
@@ -456,13 +461,16 @@ pub fn sequence_line(s: &Sequence) -> String {
     );
     if !s.missing.is_empty() {
         let list: Vec<String> = s.missing.iter().take(10).map(|n| n.to_string()).collect();
-        line.push_str(&format!("  MISSING: {}", list.join(", ")));
+        line.push_str(&format!("  {}", t!("MISSING: {0}", list.join(", "))));
         if s.missing.len() > 10 {
-            line.push_str(&format!(" (+{} more)", s.missing.len() - 10));
+            line.push_str(&format!(" {}", t!("(+{0} more)", s.missing.len() - 10)));
         }
     }
     if s.outliers > 0 {
-        line.push_str(&format!("  UNUSUAL SIZE: {}", count(s.outliers, "file")));
+        line.push_str(&format!(
+            "  {}",
+            t!("UNUSUAL SIZE: {0}", count(s.outliers, "file"))
+        ));
     }
     line
 }
@@ -490,36 +498,38 @@ fn sample_bytes(samples: &FlatSamples) -> (SampleType, &[u8]) {
 fn compare_images(original: &AnyImage, written: &AnyImage) -> Outcome<()> {
     let (a, b) = (&original.layer_data, &written.layer_data);
     if a.len() != b.len() {
-        return Err(format!(
-            "number of parts differs ({} -> {})",
-            a.len(),
-            b.len()
-        ));
+        return Err(t!("number of parts differs ({0} -> {1})", a.len(), b.len()));
     }
     if original.attributes != written.attributes {
-        return Err("image attributes differ".into());
+        return Err(t!("image attributes differ"));
     }
     for (i, (a, b)) in a.iter().zip(b).enumerate() {
         if a.attributes != b.attributes {
-            return Err(format!("part {i}: attributes differ"));
+            return Err(t!("part {0}: attributes differ", i));
         }
         if a.size != b.size {
-            return Err(format!("part {i}: size {:?} -> {:?}", a.size, b.size));
+            return Err(t!(
+                "part {0}: size {1} -> {2}",
+                i,
+                format!("{:?}", a.size),
+                format!("{:?}", b.size)
+            ));
         }
         let (a, b) = (&a.channel_data.list, &b.channel_data.list);
         if a.len() != b.len() {
-            return Err(format!(
-                "part {i}: number of channels {} -> {}",
+            return Err(t!(
+                "part {0}: number of channels {1} -> {2}",
+                i,
                 a.len(),
                 b.len()
             ));
         }
         for (a, b) in a.iter().zip(b) {
             if a.name != b.name {
-                return Err(format!("part {i}: channel name {} -> {}", a.name, b.name));
+                return Err(t!("part {0}: channel name {1} -> {2}", i, a.name, b.name));
             }
             if a.sampling != b.sampling {
-                return Err(format!("part {i}, channel {}: sampling differs", a.name));
+                return Err(t!("part {0}, channel {1}: sampling differs", i, a.name));
             }
             let levels =
                 |c: &AnyChannel<Levels<FlatSamples>>| c.sample_data.levels_as_slice().len();
@@ -530,8 +540,9 @@ fn compare_images(original: &AnyImage, written: &AnyImage) -> Outcome<()> {
                     .zip(b.sample_data.levels_as_slice())
                     .all(|(x, y)| sample_bytes(x) == sample_bytes(y));
             if !same {
-                return Err(format!(
-                    "part {i}, channel {}: pixels or bit depth differ",
+                return Err(t!(
+                    "part {0}, channel {1}: pixels or bit depth differ",
+                    i,
                     a.name
                 ));
             }
@@ -544,7 +555,7 @@ fn compare_images(original: &AnyImage, written: &AnyImage) -> Outcome<()> {
 ///
 /// The exr crate keeps them once per image and takes the values of the first part. The
 /// others would be lost in a rewritten file.
-fn differing_shared_attributes(meta: &MetaData) -> Vec<&'static str> {
+fn differing_shared_attributes(meta: &MetaData) -> Vec<String> {
     let Some((first, others)) = meta.headers.split_first() else {
         return Vec::new();
     };
@@ -554,20 +565,23 @@ fn differing_shared_attributes(meta: &MetaData) -> Vec<&'static str> {
     };
     [
         (
-            "displayWindow",
+            "displayWindow".to_string(),
             differs(&|b| a.display_window == b.display_window),
         ),
         (
-            "pixelAspectRatio",
+            "pixelAspectRatio".to_string(),
             differs(&|b| a.pixel_aspect.to_bits() == b.pixel_aspect.to_bits()),
         ),
-        ("timeCode", differs(&|b| a.time_code == b.time_code)),
         (
-            "chromaticities",
+            "timeCode".to_string(),
+            differs(&|b| a.time_code == b.time_code),
+        ),
+        (
+            "chromaticities".to_string(),
             differs(&|b| a.chromaticities == b.chromaticities),
         ),
         (
-            "other time code or chromaticity attributes",
+            t!("other time code or chromaticity attributes"),
             differs(&|b| a.other == b.other),
         ),
     ]
@@ -631,16 +645,16 @@ pub fn check_run(
     settings: &Settings,
 ) -> Outcome<()> {
     if method_from_name(&settings.compression).is_none() {
-        return Err(format!(
-            "cannot write the method {:?}. Only lossless methods are possible: {}",
-            settings.compression,
+        return Err(t!(
+            "cannot write the method {0}. Only lossless methods are possible: {1}",
+            format!("{:?}", settings.compression),
             METHODS.join(", ")
         ));
     }
     if in_place && settings.no_verify {
-        return Err("originals are only replaced after a check. \
-                    --no-verify does not work with --in-place."
-            .into());
+        return Err(t!(
+            "originals are only replaced after a check. --no-verify does not work with --in-place."
+        ));
     }
     output.map_or(Ok(()), |o| files::check_output_folder(source, o, recursive))
 }
@@ -680,11 +694,13 @@ fn put_in_place(
     run: &RunState,
 ) -> Outcome<bool> {
     if !state.still_holds(source) {
-        return Err("the source changed while it was being processed - left alone".into());
+        return Err(t!(
+            "the source changed while it was being processed - left alone"
+        ));
     }
     // On Windows the open handle would block the replacement.
     drop(state);
-    let failed = |e: std::io::Error| format!("could not rename the file: {e}");
+    let failed = |e: std::io::Error| t!("could not rename the file: {0}", e);
     let Some(output) = output else {
         files::copy_permissions(source, &temp.path);
         temp.move_to(source).map_err(failed)?;
@@ -699,7 +715,9 @@ fn put_in_place(
         let mut written = run.written.lock().unwrap_or_else(|e| e.into_inner());
         existed = std::fs::symlink_metadata(output).is_ok();
         if existed && output.canonicalize().is_ok_and(|p| written.contains(&p)) {
-            return Err("another source file has the same output name - not written".into());
+            return Err(t!(
+                "another source file has the same output name - not written"
+            ));
         }
         temp.move_to(output).map_err(failed)?;
         written.extend(output.canonicalize());
@@ -713,7 +731,7 @@ fn put_in_place(
 fn prepare_output(source: &Path, output: &Path, run: &RunState) -> Outcome<()> {
     if let Some(folder) = output.parent() {
         std::fs::create_dir_all(folder)
-            .map_err(|e| format!("could not create the output folder: {e}"))?;
+            .map_err(|e| t!("could not create the output folder: {0}", e))?;
     }
     files::check_output_file(source, output, &run.source_folders)
 }
@@ -726,8 +744,8 @@ fn copy_unchanged(
     settings: &Settings,
     run: &RunState,
 ) -> Outcome<Done> {
-    let failed = |e: std::io::Error| format!("could not copy the file: {e}");
-    let state = SourceState::of(source).map_err(|e| format!("cannot read the file: {e}"))?;
+    let failed = |e: std::io::Error| t!("could not copy the file: {0}", e);
+    let state = SourceState::of(source).map_err(|e| t!("cannot read the file: {0}", e))?;
     prepare_output(source, output, run)?;
     let mut temp = TempFile::next_to(output).map_err(failed)?;
     if let Some(file) = temp.file.as_mut() {
@@ -735,13 +753,13 @@ fn copy_unchanged(
     }
     temp.finish(None).map_err(failed)?;
     if !settings.no_verify && !files::same_contents(source, &temp.path).map_err(failed)? {
-        return Err("the copy differs from the source - discarded".into());
+        return Err(t!("the copy differs from the source - discarded"));
     }
     if let Ok(metadata) = std::fs::metadata(source) {
         let _ = std::fs::set_permissions(&temp.path, metadata.permissions());
     }
     let overwrote = put_in_place(temp, source, Some(output), state, run)?;
-    let reason = format!("{reason}copied unchanged");
+    let reason = format!("{reason}{}", t!("copied unchanged"));
     Ok(Done::Unchanged { reason, overwrote })
 }
 
@@ -752,12 +770,16 @@ fn compress(
     settings: &Settings,
     run: &RunState,
 ) -> Outcome<Done> {
-    let method = method_from_name(&settings.compression)
-        .ok_or_else(|| format!("cannot write the method {:?}", settings.compression))?;
+    let method = method_from_name(&settings.compression).ok_or_else(|| {
+        t!(
+            "cannot write the method {0}",
+            format!("{:?}", settings.compression)
+        )
+    })?;
     if output.is_none() && settings.no_verify {
-        return Err("originals are only replaced after a check".into());
+        return Err(t!("originals are only replaced after a check"));
     }
-    let state = SourceState::of(source).map_err(|e| format!("cannot read the file: {e}"))?;
+    let state = SourceState::of(source).map_err(|e| t!("cannot read the file: {0}", e))?;
 
     // The output folder must be complete. Leaving out a file that is already
     // compressed, deep or broken would leave a gap there. When replacing, the file
@@ -765,15 +787,15 @@ fn compress(
     let leave_alone = |reason: String| match output {
         Some(output) => copy_unchanged(source, output, &format!("{reason} - "), settings, run),
         None => Ok(Done::Unchanged {
-            reason: format!("{reason} - nothing to do"),
+            reason: format!("{reason} - {}", t!("nothing to do")),
             overwrote: false,
         }),
     };
     // A disk that fails to read is not the same as a broken file. It counts as an
     // error.
     let unreadable = |e: exr::error::Error| match e {
-        exr::error::Error::Io(e) => Err(format!("cannot read the file: {e}")),
-        e => leave_alone(format!("cannot be read as EXR ({e})")),
+        exr::error::Error::Io(e) => Err(t!("cannot read the file: {0}", e)),
+        e => leave_alone(t!("cannot be read as EXR ({0})", e)),
     };
 
     let meta = match MetaData::read_from_file(source, false) {
@@ -782,8 +804,8 @@ fn compress(
     };
     let differing = differing_shared_attributes(&meta);
     if !differing.is_empty() {
-        return leave_alone(format!(
-            "the parts have different values for {}, which rewriting would lose",
+        return leave_alone(t!(
+            "the parts have different values for {0}, which rewriting would lose",
             differing.join(", ")
         ));
     }
@@ -797,7 +819,7 @@ fn compress(
             .iter()
             .all(|l| l.encoding.compression == method)
     {
-        return leave_alone(format!("already uses {}", settings.compression));
+        return leave_alone(t!("already uses {0}", settings.compression));
     }
 
     // Writing does not change the pixels, so the image also serves as the reference for
@@ -808,10 +830,10 @@ fn compress(
     if let Some(output) = output {
         prepare_output(source, output, run)?;
     }
-    let failed = |e: std::io::Error| format!("could not write the file: {e}");
+    let failed = |e: std::io::Error| t!("could not write the file: {0}", e);
     let mut temp = TempFile::next_to(output.unwrap_or(source)).map_err(failed)?;
     write_exr(&image, &temp, settings.sequential)
-        .map_err(|e| format!("could not write the file: {e}"))?;
+        .map_err(|e| t!("could not write the file: {0}", e))?;
     let modified = match output {
         Some(_) => None,
         None => std::fs::metadata(source).and_then(|m| m.modified()).ok(),
@@ -820,7 +842,7 @@ fn compress(
 
     if !settings.no_verify {
         let written: AnyImage = read_all_data_from_file(&temp.path)
-            .map_err(|e| format!("could not read the output again: {e}"))?;
+            .map_err(|e| t!("could not read the output again: {0}", e))?;
         compare_images(&image, &written)?;
         header_bytes::compare(source, &temp.path)?;
     }
@@ -856,7 +878,7 @@ fn process(job: &Job, settings: &Settings, run: &RunState) -> Outcome<Done> {
         Job::Copy(source, output) => copy_unchanged(source, output, "", settings, run),
     }));
     // A broken file can make the library panic. The run goes on.
-    result.unwrap_or_else(|_| Err("the program crashed on this file".into()))
+    result.unwrap_or_else(|_| Err(t!("the program crashed on this file")))
 }
 
 // ---------------------------------------------------------------- the whole run
@@ -939,17 +961,23 @@ impl Summary {
             reasons.push(count(self.read_errors, "read error"));
         }
         if skipped > 0 {
-            reasons.push(format!("{skipped} symlinks or special files left out"));
+            reasons.push(t!("{0} symlinks or special files left out", skipped));
         }
         if self.failed > 0 {
-            reasons.push(format!("{} failed", count(self.failed, "file")));
+            reasons.push(t!("{0} failed", count(self.failed, "file")));
         }
         if self.cancelled {
-            reasons.push("cancelled".into());
+            reasons.push(t!("cancelled"));
         }
-        let what = if has_output { "output folder" } else { "run" };
-        (!reasons.is_empty())
-            .then(|| format!("WARNING: the {what} is INCOMPLETE: {}", reasons.join(", ")))
+        if reasons.is_empty() {
+            return None;
+        }
+        let reasons = reasons.join(", ");
+        Some(if has_output {
+            t!("WARNING: the output folder is INCOMPLETE: {0}", reasons)
+        } else {
+            t!("WARNING: the run is INCOMPLETE: {0}", reasons)
+        })
     }
 }
 
@@ -985,26 +1013,29 @@ pub fn run(
                 overwrote_file = overwrote;
                 let percent = 100.0 * new as f64 / old.max(1) as f64;
                 let (old, new) = (size_text(old), size_text(new));
-                format!(
-                    "OK     {}  {old} -> {new}  ({percent:.0}%)",
-                    file_name(job.source())
+                t!(
+                    "OK     {0}  {1} -> {2}  ({3}%)",
+                    file_name(job.source()),
+                    old,
+                    new,
+                    format!("{percent:.0}")
                 )
             }
             Ok(Done::Unchanged { reason, overwrote }) => {
                 unchanged.fetch_add(1, Ordering::Relaxed);
                 overwrote_file = overwrote;
-                format!("SKIP   {}  {reason}", file_name(job.source()))
+                t!("SKIP   {0}  {1}", file_name(job.source()), reason)
             }
             Err(reason) => {
                 failed.fetch_add(1, Ordering::Relaxed);
-                format!("ERROR  {}  {reason}", file_name(job.source()))
+                t!("ERROR  {0}  {1}", file_name(job.source()), reason)
             }
         };
         let note = if overwrote_file {
             overwritten.fetch_add(1, Ordering::Relaxed);
-            "  (overwrote an existing file)"
+            format!("  {}", t!("(overwrote an existing file)"))
         } else {
-            ""
+            String::new()
         };
         let n = done.fetch_add(1, Ordering::Relaxed) + 1;
         on_line(format!("[{n}/{total}] {text}{note}"), n, total);
@@ -1043,12 +1074,14 @@ fn summary_lines(s: &Summary, total: usize, skipped: usize, has_output: bool) ->
     let mut lines = vec![
         String::new(),
         "-".repeat(60),
-        format!(
-            "done: {} compressed, {} unchanged, {} failed",
-            s.written, s.unchanged, s.failed
+        t!(
+            "done: {0} compressed, {1} unchanged, {2} failed",
+            s.written,
+            s.unchanged,
+            s.failed
         ),
-        format!(
-            "time: {}   throughput: {}   ({})",
+        t!(
+            "time: {0}   throughput: {1}   ({2})",
             duration_text(s.seconds),
             s.throughput(),
             count(total, "file")
@@ -1056,18 +1089,31 @@ fn summary_lines(s: &Summary, total: usize, skipped: usize, has_output: bool) ->
     ];
     if s.written > 0 {
         let saved = s.old_bytes as i128 - s.new_bytes as i128;
-        lines.push(format!(
-            "before: {}   after: {}   {}: {} ({:.1}%)",
-            size_text(s.old_bytes),
-            size_text(s.new_bytes),
-            if saved < 0 { "grown by" } else { "saved" },
-            size_text(saved.unsigned_abs() as u64),
-            100.0 * saved.unsigned_abs() as f64 / s.old_bytes.max(1) as f64
-        ));
+        let (before, after) = (size_text(s.old_bytes), size_text(s.new_bytes));
+        let change = size_text(saved.unsigned_abs() as u64);
+        let percent = 100.0 * saved.unsigned_abs() as f64 / s.old_bytes.max(1) as f64;
+        let percent = format!("{percent:.1}");
+        lines.push(if saved < 0 {
+            t!(
+                "before: {0}   after: {1}   grown by: {2} ({3}%)",
+                before,
+                after,
+                change,
+                percent
+            )
+        } else {
+            t!(
+                "before: {0}   after: {1}   saved: {2} ({3}%)",
+                before,
+                after,
+                change,
+                percent
+            )
+        });
     }
     if s.overwritten > 0 {
-        lines.push(format!(
-            "overwrote {} in the output folder",
+        lines.push(t!(
+            "overwrote {0} in the output folder",
             count(s.overwritten, "existing file")
         ));
     }

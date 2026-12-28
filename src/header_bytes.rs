@@ -8,6 +8,8 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read};
 use std::path::Path;
 
+use crate::language::t;
+
 struct Attribute {
     name: Vec<u8>,
     kind: Vec<u8>,
@@ -70,14 +72,10 @@ fn read_parts(path: &Path) -> io::Result<Vec<Vec<Attribute>>> {
 /// Attributes that belong to the compression method are left out. The output may have
 /// more attributes: the exr crate adds `chunkCount`, for example.
 pub fn compare(original: &Path, output: &Path) -> Result<(), String> {
-    let read = |p| read_parts(p).map_err(|e| format!("could not compare the headers: {e}"));
+    let read = |p| read_parts(p).map_err(|e| t!("could not compare the headers: {0}", e));
     let (a, b) = (read(original)?, read(output)?);
     if a.len() != b.len() {
-        return Err(format!(
-            "number of parts differs ({} -> {})",
-            a.len(),
-            b.len()
-        ));
+        return Err(t!("number of parts differs ({0} -> {1})", a.len(), b.len()));
     }
     for (i, (part, written)) in a.iter().zip(&b).enumerate() {
         for x in part {
@@ -88,8 +86,9 @@ pub fn compare(original: &Path, output: &Path) -> Result<(), String> {
                 x.name == y.name && x.kind == y.kind && same_value(&x.name, &x.value, &y.value)
             });
             if !found {
-                return Err(format!(
-                    "part {i}: attribute {} would not stay unchanged",
+                return Err(t!(
+                    "part {0}: attribute {1} would not stay unchanged",
+                    i,
                     String::from_utf8_lossy(&x.name)
                 ));
             }

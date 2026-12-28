@@ -10,6 +10,7 @@ mod engine;
 mod files;
 mod gui;
 mod header_bytes;
+mod language;
 mod sequence;
 
 use std::path::PathBuf;

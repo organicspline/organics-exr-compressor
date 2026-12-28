@@ -12,6 +12,8 @@ use std::time::SystemTime;
 
 use same_file::Handle;
 
+use crate::language::t;
+
 /// Ending of temporary files. Leftovers of an interrupted run are recognised by it.
 pub const TEMP_SUFFIX: &str = ".exr-compressor.tmp";
 
@@ -46,7 +48,7 @@ fn resolve(path: &Path) -> io::Result<PathBuf> {
     if rest.peek().is_some() && !resolved.is_dir() {
         return Err(io::Error::new(
             io::ErrorKind::NotADirectory,
-            format!("{} is not a folder", resolved.display()),
+            t!("{0} is not a folder", resolved.display()),
         ));
     }
     for component in rest {
@@ -77,11 +79,11 @@ fn is_inside(inner: &Path, outer: &Path) -> bool {
 pub fn check_output_folder(source: &Path, output: &Path, recursive: bool) -> Result<(), String> {
     let source = source
         .canonicalize()
-        .map_err(|e| format!("cannot read the source {}: {e}", source.display()))?;
+        .map_err(|e| t!("cannot read the source {0}: {1}", source.display(), e))?;
     let resolved = resolve(output)
-        .map_err(|e| format!("cannot use the output folder {}: {e}", output.display()))?;
+        .map_err(|e| t!("cannot use the output folder {0}: {1}", output.display(), e))?;
     if resolved.exists() && !resolved.is_dir() {
-        return Err(format!("the output is not a folder: {}", output.display()));
+        return Err(t!("the output is not a folder: {0}", output.display()));
     }
     let single_file = !source.is_dir();
     let folder = if single_file {
@@ -91,17 +93,19 @@ pub fn check_output_folder(source: &Path, output: &Path, recursive: bool) -> Res
     };
     if same_file(&resolved, folder) {
         return Err(
-            "the output folder is the source folder. To replace the originals, \
-                    use the in-place option."
-                .into(),
+            t!("the output folder is the source folder. To replace the originals, use the in-place option."),
         );
     }
     if recursive && !single_file {
         if is_inside(&resolved, folder) {
-            return Err("the output folder is inside the source folder. The two would mix.".into());
+            return Err(t!(
+                "the output folder is inside the source folder. The two would mix."
+            ));
         }
         if is_inside(folder, &resolved) {
-            return Err("the source folder is inside the output folder. The two would mix.".into());
+            return Err(t!(
+                "the source folder is inside the output folder. The two would mix."
+            ));
         }
     }
     Ok(())
@@ -118,14 +122,16 @@ pub fn check_output_file(
     source_folders: &HashSet<PathBuf>,
 ) -> Result<(), String> {
     if same_file(source, output) {
-        return Err("the output is the same file as the source - left alone".into());
+        return Err(t!("the output is the same file as the source - left alone"));
     }
     let folder = output
         .parent()
         .and_then(|p| p.canonicalize().ok())
-        .ok_or("cannot resolve the output folder")?;
+        .ok_or_else(|| t!("cannot resolve the output folder"))?;
     if source_folders.contains(&folder) {
-        return Err("the output folder leads back into the source - left alone".into());
+        return Err(t!(
+            "the output folder leads back into the source - left alone"
+        ));
     }
     Ok(())
 }
