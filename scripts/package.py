@@ -33,6 +33,9 @@ def mac_app(folder, program, version):
         "CFBundleExecutable": NAME,
         "CFBundleIconFile": "icon",
         "CFBundlePackageType": "APPL",
+        # The folder dialog of macOS then speaks the language of the system.
+        "CFBundleLocalizations": ["en", "de", "es"],
+        "CFBundleDevelopmentRegion": "en",
         "CFBundleInfoDictionaryVersion": "6.0",
         "CFBundleShortVersionString": version,
         "CFBundleVersion": version,
