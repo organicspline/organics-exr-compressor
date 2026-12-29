@@ -15,6 +15,7 @@ A Rust program that rewrites OpenEXR files with lossless compression. People run
 - Every text that the window can show goes through `t!("...")` with a German and a Spanish translation in `src/language.rs`. The window starts in English, the command line stays English.
 - Never open the window in tests. `gui.rs` shows how to draw a frame without one.
 - After a change in `Cargo.lock` run `python3 scripts/third-party-licenses.py`.
+- `scripts/package.py` makes the downloads, `.github/workflows/release.yml` runs it for a tag. How to release: `docs/maintaining.md`.
 - Every change to limits or options also changes the README.
 - Use the plain hyphen everywhere, except in license texts.
 - README.md is the original. After a change, update README.de.md and README.es.md too, then the comment in their first line: the first 12 characters of `git hash-object README.md`.

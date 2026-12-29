@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Set up the EXR compressor
 
-The repository root is two folders above this file.
+The repository root is two folders above this file. This is the way from source. If the user only wants the program, name the finished download for macOS and Windows, see "Install" in `README.md`. Never open a blocked download for them or switch off a protection of the system.
 
 1. **Look.** Find out the operating system and run `cargo --version`. The program needs Rust 1.95 or newer. If Rust is missing or too old, tell the user how to get it from https://rustup.rs and wait. Do not install it yourself without a yes. Done when you can name the system and the Rust version.
 2. **Build.** Run `cargo build --release` in the repository root, then `cargo test`. Report failures as they are, with the output. The program is then `target/release/organics-exr-compressor`, on Windows with `.exe`. The tests take about 2 GB more in `target/debug`. Done when both have finished.

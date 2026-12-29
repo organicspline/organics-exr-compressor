@@ -1,4 +1,4 @@
-<!-- README.md d991fcc2f538 -->
+<!-- README.md 3944a31a50fd -->
 
 <img src="assets/logo.svg" width="96" alt="">
 
@@ -32,7 +32,29 @@ Keine Telemetrie und keine eigenen Netzwerkzugriffe. Deine Dateien können auf e
 
 ## Installieren
 
-Es gibt keine fertigen Downloads. Du baust es aus dem Quellcode, mit [Rust](https://rustup.rs) 1.95 oder neuer:
+Es gibt zwei Wege: einen fertigen Download für macOS und Windows oder den eigenen Bau aus dem Quellcode. Beide ergeben dasselbe Programm.
+
+### Herunterladen
+
+1. Öffne die [neueste Version](https://github.com/organicspline/organics-exr-compressor/releases/latest) und lade die Datei für dein System: `macos.zip` für macOS 11 oder neuer, auf Apple Silicon und Intel, oder `windows-x64.zip` für Windows mit 64 Bit.
+2. Entpack sie vollständig. Im Ordner liegen das Programm und die Lizenztexte. Auf dem Mac verschiebst du die App in "Programme".
+3. Starte es. Beim ersten Start kommt eine Warnung, weil das Programm nicht mit einem bezahlten Zertifikat von Apple oder Microsoft signiert ist.
+
+**macOS:** Schließ die Warnung. Öffne die Systemeinstellungen, "Datenschutz & Sicherheit", scroll nach unten zu "Sicherheit" und wähle "Dennoch öffnen". Den Knopf gibt es etwa eine Stunde lang nach dem ersten Versuch. [Beschreibung von Apple](https://support.apple.com/de-de/guide/mac-help/mh40616/mac)
+
+**Windows:** Wähle im Fenster "Der Computer wurde durch Windows geschützt" erst "Weitere Informationen" und dann "Trotzdem ausführen". Ein Firmenrechner oder Smart App Control in Windows 11 kann unsignierte Programme ganz sperren. Schalte diesen Schutz nicht für dieses Werkzeug ab.
+
+**Prüf die Datei.** Die Warnung hat recht: Weder Apple noch Microsoft haben dieses Programm geprüft. Prüfen kannst du, ob GitHub die Datei aus dem öffentlichen Quellcode gebaut hat. Dafür brauchst du die [GitHub CLI](https://cli.github.com), angemeldet mit irgendeinem Konto:
+
+```text
+gh attestation verify organics-exr-compressor-0.1.0-macos.zip --repo organicspline/organics-exr-compressor
+```
+
+Der Befehl muss ohne Fehler enden. Nimm das Programm nur von dieser Seite. Willst du keiner fertigen Datei vertrauen, bau es selbst.
+
+### Selbst bauen
+
+Das geht auch unter Linux. Du brauchst [Rust](https://rustup.rs) 1.95 oder neuer:
 
 ```text
 git clone https://github.com/organicspline/organics-exr-compressor
@@ -46,7 +68,7 @@ Das Programm ist dann `target/release/organics-exr-compressor`, unter Windows mi
 
 Mit einem Coding-Agenten wie Claude Code kannst du auch das Repository öffnen und ihn bitten, [`skills/setup/SKILL.md`](skills/setup/SKILL.md) zu folgen. Er baut das Programm mit dir und probiert es an Kopien von ein paar Frames aus.
 
-Zum Entfernen löschst du die Datei. Es speichert keine Einstellungen.
+Zum Entfernen löschst du die App oder die Datei. Es speichert keine Einstellungen.
 
 ## Benutzen
 
@@ -62,7 +84,7 @@ Schließt du das Fenster während eines Durchlaufs, fragt es erst nach und macht
 
 ### Kommandozeile
 
-Die Beispiele rufen das Programm mit seinem Namen auf. Das geht, wenn sein Ordner in deinem `PATH` steht. Sonst schreibst du den ganzen Pfad, etwa `target/release/organics-exr-compressor`.
+Die Beispiele rufen das Programm mit seinem Namen auf. Das geht, wenn sein Ordner in deinem `PATH` steht. Sonst schreibst du den ganzen Pfad, etwa `target/release/organics-exr-compressor`. Im Mac-Download steckt das Programm in der App: `"/Applications/Organics EXR Compressor.app/Contents/MacOS/organics-exr-compressor"`.
 
 ```text
 organics-exr-compressor renders --inspect
@@ -157,7 +179,7 @@ Schlägt ein Schritt fehl, wird die neue Datei gelöscht, das Original bleibt, u
 - **Symlinks** in der Quelle werden weder verfolgt noch kopiert. Der Quellordner selbst darf ein Symlink sein.
 - **Nach Strg+C, einem Absturz oder Stromausfall** können Dateien mit der Endung `.exr-compressor.tmp` zurückbleiben, neben den Originalen oder im Ausgabeordner. Starte denselben Befehl noch einmal, um die Arbeit abzuschließen. In der Quelle werden sie erkannt und nicht kopiert. Du kannst sie löschen, wenn kein Durchlauf aktiv ist.
 - **Netzlaufwerke:** Die automatischen Tests laufen auch auf einer SMB-Freigabe, unter Windows und unter Linux. Beide Enden sind dort derselbe Rechner, deshalb sagt das nichts über die Geschwindigkeit oder eine abreißende Verbindung. Andere Systeme wie NFS und ein Mac mit Netzlaufwerk sind nicht getestet.
-- **Nicht getestet:** echte Deep-Dateien. Die automatischen Tests laufen unter Windows, Linux und macOS, unter Windows ohne die Fälle für Symlinks und nicht lesbare Dateien. Das Fenster wurde nur unter macOS ausprobiert.
+- **Nicht getestet:** echte Deep-Dateien. Die automatischen Tests laufen unter Windows, Linux und macOS, unter Windows ohne die Fälle für Symlinks und nicht lesbare Dateien. Das Fenster wurde unter macOS und Windows ausprobiert, nicht unter Linux.
 - **Übersetzungen:** Ein KI-Modell hat die deutsche und die spanische README und die Texte des Fensters in diesen Sprachen geschrieben. Noch kein Muttersprachler hat sie geprüft. Bei Abweichungen gilt der englische Text.
 
 ## Messwerte
