@@ -30,7 +30,29 @@ No telemetry and no network access of its own. Your files can be on a network dr
 
 ## Install
 
-There are no finished downloads. You build it from source, with [Rust](https://rustup.rs) 1.95 or newer:
+There are two ways: a finished download for macOS and Windows, or your own build from source. Both give you the same program.
+
+### Download
+
+1. Open the [latest release](https://github.com/organicspline/organics-exr-compressor/releases/latest) and load the file for your system: `macos.zip` for macOS 11 or newer, on Apple silicon and Intel, or `windows-x64.zip` for 64-bit Windows.
+2. Unpack it completely. The folder contains the program and the license texts. On a Mac, move the app into "Applications".
+3. Start it. The first start brings a warning, because the program is not signed with a paid certificate from Apple or Microsoft.
+
+**macOS:** Close the warning. Open System Settings, "Privacy & Security", scroll down to "Security" and choose "Open Anyway". The button is there for about an hour after the first try. [Apple's description](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac)
+
+**Windows:** In the window "Windows protected your PC", choose "More info" and then "Run anyway". A company computer or Smart App Control in Windows 11 can block unsigned programs completely. Do not switch that protection off for this tool.
+
+**Check the file.** The warning is right: neither Apple nor Microsoft has checked this program. What you can check is whether the file was built by GitHub from the public source. That needs the [GitHub CLI](https://cli.github.com), signed in to any account:
+
+```text
+gh attestation verify organics-exr-compressor-0.1.0-macos.zip --repo organicspline/organics-exr-compressor
+```
+
+It must end without an error. Take the program only from this page. If you would rather not trust a finished file, build it yourself.
+
+### Build it yourself
+
+This also works on Linux. You need [Rust](https://rustup.rs) 1.95 or newer:
 
 ```text
 git clone https://github.com/organicspline/organics-exr-compressor
@@ -44,7 +66,7 @@ The program is then `target/release/organics-exr-compressor`, on Windows with `.
 
 With a coding agent such as Claude Code you can also open the repository and ask it to follow [`skills/setup/SKILL.md`](skills/setup/SKILL.md). It builds the program with you and tries it on copies of a few frames.
 
-To remove it, delete the file. It stores no settings.
+To remove it, delete the app or the file. It stores no settings.
 
 ## Use
 
@@ -60,7 +82,7 @@ If you close the window during a run, it asks first and then finishes the curren
 
 ### Command line
 
-The examples call the program by its name. That works if its folder is in your `PATH`. Otherwise write the full path, such as `target/release/organics-exr-compressor`.
+The examples call the program by its name. That works if its folder is in your `PATH`. Otherwise write the full path, such as `target/release/organics-exr-compressor`. In the Mac download the program is inside the app: `"/Applications/Organics EXR Compressor.app/Contents/MacOS/organics-exr-compressor"`.
 
 ```text
 organics-exr-compressor renders --inspect
@@ -155,7 +177,7 @@ If a step fails, the new file is deleted, the original stays, and the file is re
 - **Symlinks** inside the source are neither followed nor copied. The source folder itself may be a symlink.
 - **After Ctrl+C, a crash or a power failure** files ending in `.exr-compressor.tmp` can stay behind, next to the originals or in the output folder. Start the same command again to finish the work. In the source they are recognised and not copied. You can delete them when no run is active.
 - **Network drives:** the automatic tests also run on an SMB share, on Windows and on Linux. Both ends are the same computer there, so this says nothing about speed or about a connection that breaks. Other systems such as NFS, and a Mac with a network drive, are not tested.
-- **Not tested:** real deep files. The automatic tests run on Windows, Linux and macOS, on Windows without the cases for symlinks and unreadable files. The window was tried on macOS only.
+- **Not tested:** real deep files. The automatic tests run on Windows, Linux and macOS, on Windows without the cases for symlinks and unreadable files. The window was tried on macOS and Windows, not on Linux.
 - **Translations:** an AI model wrote the German and Spanish README and the texts of the window in these languages. No native speaker has checked them yet. If they differ, the English text counts.
 
 ## Measurements

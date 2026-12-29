@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Independent check with the official OpenEXR library.
 
-    pip install OpenEXR numpy
+    pip install -r tests/crosscheck-requirements.txt
     python tests/crosscheck.py SOURCE OUTPUT
 
 The program writes and checks its files with the same Rust library. A mistake in that

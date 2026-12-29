@@ -1,4 +1,4 @@
-<!-- README.md d991fcc2f538 -->
+<!-- README.md 3944a31a50fd -->
 
 <img src="assets/logo.svg" width="96" alt="">
 
@@ -32,7 +32,29 @@ Sin telemetría y sin accesos propios a la red. Tus archivos pueden estar en una
 
 ## Instalar
 
-No hay descargas listas para usar. Lo compilas desde el código fuente, con [Rust](https://rustup.rs) 1.95 o posterior:
+Hay dos formas: una descarga lista para macOS y Windows, o tu propia compilación a partir del código fuente. Las dos dan el mismo programa.
+
+### Descargar
+
+1. Abre la [última versión](https://github.com/organicspline/organics-exr-compressor/releases/latest) y descarga el archivo para tu sistema: `macos.zip` para macOS 11 o posterior, en Apple silicon e Intel, o `windows-x64.zip` para Windows de 64 bits.
+2. Descomprímelo por completo. La carpeta contiene el programa y los textos de las licencias. En un Mac, mueve la app a "Aplicaciones".
+3. Inícialo. La primera vez aparece un aviso, porque el programa no está firmado con un certificado de pago de Apple o Microsoft.
+
+**macOS:** Cierra el aviso. Abre Ajustes del Sistema, "Privacidad y seguridad", baja hasta "Seguridad" y elige "Abrir igualmente". El botón aparece durante una hora aproximadamente después del primer intento. [Descripción de Apple](https://support.apple.com/es-es/guide/mac-help/mh40616/mac)
+
+**Windows:** En la ventana "Windows protegió su PC", elige "Más información" y después "Ejecutar de todas formas". Un equipo de empresa o Smart App Control en Windows 11 puede bloquear por completo los programas sin firmar. No desactives esa protección por esta herramienta.
+
+**Comprueba el archivo.** El aviso tiene razón: ni Apple ni Microsoft han revisado este programa. Lo que puedes comprobar es si GitHub compiló el archivo a partir del código público. Para eso necesitas la [GitHub CLI](https://cli.github.com), con la sesión iniciada en cualquier cuenta:
+
+```text
+gh attestation verify organics-exr-compressor-0.1.0-macos.zip --repo organicspline/organics-exr-compressor
+```
+
+Tiene que terminar sin errores. Descarga el programa solo desde esta página. Si prefieres no confiar en un archivo ya compilado, compílalo tú.
+
+### Compilarlo tú
+
+Esto también funciona en Linux. Necesitas [Rust](https://rustup.rs) 1.95 o posterior:
 
 ```text
 git clone https://github.com/organicspline/organics-exr-compressor
@@ -46,7 +68,7 @@ El programa es entonces `target/release/organics-exr-compressor`, en Windows con
 
 Con un agente de programación como Claude Code también puedes abrir el repositorio y pedirle que siga [`skills/setup/SKILL.md`](skills/setup/SKILL.md). Compila el programa contigo y lo prueba con copias de algunos fotogramas.
 
-Para quitarlo, borra el archivo. No guarda ninguna configuración.
+Para quitarlo, borra la app o el archivo. No guarda ninguna configuración.
 
 ## Usar
 
@@ -62,7 +84,7 @@ Si cierras la ventana durante el proceso, primero pregunta y luego termina los a
 
 ### Línea de comandos
 
-Los ejemplos llaman al programa por su nombre. Eso funciona si su carpeta está en tu `PATH`. Si no, escribe la ruta completa, por ejemplo `target/release/organics-exr-compressor`.
+Los ejemplos llaman al programa por su nombre. Eso funciona si su carpeta está en tu `PATH`. Si no, escribe la ruta completa, por ejemplo `target/release/organics-exr-compressor`. En la descarga para Mac, el programa está dentro de la app: `"/Applications/Organics EXR Compressor.app/Contents/MacOS/organics-exr-compressor"`.
 
 ```text
 organics-exr-compressor renders --inspect
@@ -157,7 +179,7 @@ Si falla un paso, el archivo nuevo se borra, el original se queda y el archivo s
 - **Los enlaces simbólicos** dentro del origen ni se siguen ni se copian. La propia carpeta de origen puede ser un enlace simbólico.
 - **Tras Ctrl+C, un cierre inesperado o un corte de luz** pueden quedar archivos que terminan en `.exr-compressor.tmp`, junto a los originales o en la carpeta de salida. Repite el mismo comando para terminar el trabajo. En el origen se reconocen y no se copian. Puedes borrarlos cuando no haya ningún proceso en marcha.
 - **Unidades de red:** las pruebas automáticas también se ejecutan en un recurso compartido SMB, en Windows y en Linux. Allí ambos extremos son el mismo equipo, así que no dicen nada sobre la velocidad ni sobre una conexión que se corta. Otros sistemas como NFS, y un Mac con una unidad de red, no están probados.
-- **Sin probar:** archivos deep reales. Las pruebas automáticas se ejecutan en Windows, Linux y macOS, en Windows sin los casos de enlaces simbólicos y archivos ilegibles. La ventana solo se probó en macOS.
+- **Sin probar:** archivos deep reales. Las pruebas automáticas se ejecutan en Windows, Linux y macOS, en Windows sin los casos de enlaces simbólicos y archivos ilegibles. La ventana se probó en macOS y Windows, no en Linux.
 - **Traducciones:** un modelo de IA escribió los README en alemán y en español y los textos de la ventana en estos idiomas. Ningún hablante nativo los ha revisado todavía. Si hay diferencias, prevalece el texto en inglés.
 
 ## Mediciones
