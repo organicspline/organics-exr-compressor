@@ -108,7 +108,8 @@ jobs:
         with:
           name: package-${{ matrix.name }}
           path: download
-      - run: pip install --require-hashes --only-binary :all: -r tests/crosscheck-requirements.txt
+      - run: |
+          pip install --require-hashes --only-binary :all: -r tests/crosscheck-requirements.txt
       - name: Compress a frame and compare it with the official OpenEXR library
         run: |
           unzip -q download/*.zip -d unpacked
