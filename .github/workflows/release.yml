@@ -112,14 +112,14 @@ jobs:
           pip install --require-hashes --only-binary :all: -r tests/crosscheck-requirements.txt
       - name: Compress a frame and compare it with the official OpenEXR library
         run: |
-          unzip -q download/*.zip -d unpacked
-          ls unpacked/*
           if [ "$RUNNER_OS" = macOS ]; then
+            ditto -xk download/*.zip unpacked
             app="$(echo unpacked/*/*.app)"
             codesign --verify --strict --verbose "$app"
             program="$app/Contents/MacOS/organics-exr-compressor"
             lipo "$program" -verify_arch arm64 x86_64
           else
+            python -m zipfile -e download/*.zip unpacked
             program="$(echo unpacked/*/organics-exr-compressor.exe)"
           fi
           mkdir frames
