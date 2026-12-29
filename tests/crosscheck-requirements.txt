@@ -1,0 +1,15 @@
+# For tests/crosscheck.py. Fixed versions with their checksums on PyPI:
+#   pip install --require-hashes --only-binary :all: -r tests/crosscheck-requirements.txt
+numpy==2.6.0 \
+    --hash=sha256:27f082a2f2524adff026016314f85dce6385f72a26de42eae2d1f8b2424ed440 \
+    --hash=sha256:bc887a595883e76606346ba6e2b8430dd42fe60489ab65d0b27ad7d0de845678 \
+    --hash=sha256:d1d547b9a856331708e9d722ff6c291d93b79730d27103513b63590e186befeb \
+    --hash=sha256:53e5d337d8d88f57714157cfc263dfac530ac2edece28f3e10842e1aee5efd10 \
+    --hash=sha256:9c1737987e8ec612b39a357447e3a6a4d5dbb385b05aa234ea913b2dacd3ecf4 \
+    --hash=sha256:ab5d5c7f89194f1d0dc7c3595ec2394e47e3ff2633d954393bf2a2de84e209e4
+OpenEXR==3.5.5 \
+    --hash=sha256:4e337dbb6de13a07804c74475579e479d1a6011abb4c05f8509fbb2ddf28e50a \
+    --hash=sha256:49300bc5bee87ce7aa4bb96bbfa38875f67fa15d87450824118b06cae2f39cac \
+    --hash=sha256:59e02eac50b5ccc4e9797d7a9dcbbaf11f109518fb562bae0b3fe5436ef82543 \
+    --hash=sha256:751e6e8dc4d79ff9a832a00f2884346d235f206a169d6edd39fe2ea31a800f27 \
+    --hash=sha256:7528988396c790622ed33ab18b35b83e1d629dd4b337fe34198bd3fd7018de6e

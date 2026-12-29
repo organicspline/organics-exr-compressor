@@ -34,6 +34,10 @@ jobs:
             targets: x86_64-pc-windows-msvc
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    # The job release compares with these. No later job can put another file in their place.
+    outputs:
+      macos: ${{ steps.sum.outputs.macos }}
+      windows: ${{ steps.sum.outputs.windows }}
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
       TARGETS: ${{ matrix.targets }}
@@ -69,6 +73,11 @@ jobs:
       - name: Pack for Windows
         if: runner.os == 'Windows'
         run: python scripts/package.py dist target/x86_64-pc-windows-msvc/release/organics-exr-compressor.exe
+      - name: Remember the checksum
+        id: sum
+        env:
+          NAME: ${{ matrix.name }}
+        run: python -c 'import glob, hashlib, os; [f] = glob.glob("dist/*.zip"); print(os.environ["NAME"] + "=" + hashlib.sha256(open(f, "rb").read()).hexdigest())' | tee -a "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ matrix.name }}
@@ -99,7 +108,7 @@ jobs:
         with:
           name: package-${{ matrix.name }}
           path: download
-      - run: pip install OpenEXR numpy
+      - run: pip install --require-hashes --only-binary :all: -r tests/crosscheck-requirements.txt
       - name: Compress a frame and compare it with the official OpenEXR library
         run: |
           unzip -q download/*.zip -d unpacked
@@ -137,15 +146,24 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: package-*
-          merge-multiple: true
-          path: release
-      - name: Write the checksums
+          name: package-macos
+          path: macos
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package-windows
+          path: windows
+      - name: Compare with the checksums of the build and write them down
+        env:
+          MACOS: ${{ needs.build.outputs.macos }}
+          WINDOWS: ${{ needs.build.outputs.windows }}
         run: |
+          mac="organics-exr-compressor-${GITHUB_REF_NAME#v}-macos.zip"
+          win="organics-exr-compressor-${GITHUB_REF_NAME#v}-windows-x64.zip"
+          mkdir release
+          cp "macos/$mac" "windows/$win" release/
           cd release
-          files=(*.zip)
-          [ "${#files[@]}" = 2 ]
-          sha256sum -- "${files[@]}" | tee SHA256SUMS
+          printf '%s  %s\n' "$MACOS" "$mac" "$WINDOWS" "$win" | tee SHA256SUMS
+          sha256sum --strict -c SHA256SUMS
       # GitHub allows several drafts for one tag, and the tag may have moved since the build.
       - name: Check the tag and earlier drafts
         env:

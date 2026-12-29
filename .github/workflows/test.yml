@@ -46,7 +46,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: pip install OpenEXR numpy
+      - run: pip install --require-hashes --only-binary :all: -r tests/crosscheck-requirements.txt
       - run: rustup toolchain install stable --profile minimal
       - run: rustup default stable
       - run: cargo run --release --locked --example make_test_frames -- frames 2
